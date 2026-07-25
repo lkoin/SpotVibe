@@ -1,0 +1,19 @@
+# Build output
+target/
+build/
+*.jar
+*.war
+*.class
+
+# IDE configuration
+.idea/
+.vscode/
+*.iml
+
+# Local H2 database files
+*.mv.db
+*.trace.db
+
+# Operating system files
+.DS_Store
+Thumbs.db

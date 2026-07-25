@@ -1,0 +1,321 @@
+import React, { useState } from 'react'
+import {
+  View,
+  Text,
+  Image,
+  TouchableOpacity,
+  StyleSheet,
+} from 'react-native'
+import { LinearGradient } from 'expo-linear-gradient'
+import { Heart, Navigation, MessageCircle, Star } from 'lucide-react-native'
+import { Spot } from '../data/mockSpots'
+
+interface SpotCardProps {
+  spot: Spot
+}
+
+export function SpotCard({ spot }: SpotCardProps) {
+  const [saved, setSaved] = useState(false)
+
+  const toggleSave = () => {
+    setSaved((prev) => !prev)
+  }
+
+  return (
+    <View style={styles.cardContainer}>
+      {/* Background Spot Image */}
+      <Image
+        source={{ uri: spot.imageUrl }}
+        style={styles.backgroundImage}
+      />
+
+      {/* Dark Vignette Overlay */}
+      <LinearGradient
+        colors={['rgba(0,0,0,0.1)', 'rgba(0,0,0,0.4)', 'rgba(0,0,0,0.95)']}
+        locations={[0, 0.4, 1]}
+        style={styles.gradientOverlay}
+      />
+
+      {/* Top Badges */}
+      {/* <View style={styles.topBadgesRow}>
+        <View style={styles.secretBadge}>
+          <Text style={styles.secretBadgeText}>🔓 Secret Spot</Text>
+        </View>
+
+        <View style={styles.savedBadge}>
+          <Text style={styles.savedBadgeText}>🔥 92 saved today</Text>
+        </View>
+      </View> */}
+
+      {/* Bottom Content */}
+      <View style={styles.bottomContent}>
+        {/* Rating and Info */}
+        <View style={styles.infoRow}>
+          <View style={styles.ratingPill}>
+            <Star size={14} color="#D4FF00" fill="#D4FF00" />
+          <Text style={styles.ratingText}>{spot.rating}</Text>
+        </View>
+          <Text style={styles.vibeText}>{spot.category}</Text>
+          <Text style={styles.dotSeparator}>•</Text>
+          <Text style={styles.distanceText}>2.1 km</Text>
+        </View>
+
+        {/* Title and Description */}
+        <Text style={styles.titleText}>{spot.name}</Text>
+        <Text style={styles.descText}>{spot.description}</Text>
+
+        {/* Action Row */}
+        <View style={styles.actionRow}>
+          {/* Save Button */}
+          <TouchableOpacity
+            style={[
+              styles.saveButton,
+              saved ? styles.saveButtonActive : styles.saveButtonIdle,
+            ]}
+            onPress={toggleSave}
+            activeOpacity={0.8}
+          >
+            <Heart
+              size={20}
+              color={saved ? '#000000' : '#34D399'}
+              fill={saved ? '#000000' : 'none'}
+            />
+            <Text
+              style={[
+                styles.saveButtonText,
+                saved ? styles.saveTextActive : styles.saveTextIdle,
+              ]}
+            >
+              {saved ? 'Saved' : 'Save'}
+            </Text>
+          </TouchableOpacity>
+
+          {/* Navigate Button */}
+          <TouchableOpacity
+            style={styles.navigateButtonContainer}
+            activeOpacity={0.8}
+          >
+            <LinearGradient
+              colors={['#FF2E93', '#7C3AED']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.navigateButtonGradient}
+            >
+              <Navigation size={20} color="#FFFFFF" fill="#FFFFFF" />
+              <Text style={styles.navigateButtonText}>Navigate</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+
+          {/* Reviews Button */}
+          <TouchableOpacity style={styles.reviewsButton} activeOpacity={0.8}>
+            <MessageCircle size={22} color="#FFFFFF" />
+            <View style={styles.reviewsBadge}>
+              <Text style={styles.reviewsBadgeText}>142</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  cardContainer: {
+    flex: 1,
+    width: '100%',
+    borderRadius: 36,
+    overflow: 'hidden',
+    position: 'relative',
+    backgroundColor: '#09090B',
+  },
+  backgroundImage: {
+    ...StyleSheet.absoluteFill,
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
+  },
+  gradientOverlay: {
+    ...StyleSheet.absoluteFill,
+  },
+  topBadgesRow: {
+    position: 'absolute',
+    top: 20,
+    left: 20,
+    right: 20,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    zIndex: 10,
+  },
+  secretBadge: {
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    borderColor: 'rgba(212, 255, 0, 0.4)',
+    borderWidth: 1,
+    borderRadius: 9999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  secretBadgeText: {
+    color: '#D4FF00',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  savedBadge: {
+    backgroundColor: '#FF2E93',
+    borderRadius: 9999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    shadowColor: '#FF2E93',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.6,
+    shadowRadius: 10,
+    elevation: 5,
+  },
+  savedBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  bottomContent: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    padding: 24,
+    paddingBottom: 28,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  ratingPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    borderRadius: 9999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  ratingText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  vibeText: {
+    color: 'rgba(255, 255, 255, 0.75)',
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  dotSeparator: {
+    color: 'rgba(255, 255, 255, 0.3)',
+    fontSize: 14,
+  },
+  distanceText: {
+    color: 'rgba(255, 255, 255, 0.75)',
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  titleText: {
+    color: '#FFFFFF',
+    fontSize: 30,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    marginBottom: 8,
+    lineHeight: 34,
+  },
+  descText: {
+    color: 'rgba(255, 255, 255, 0.75)',
+    fontSize: 14,
+    lineHeight: 20,
+    marginBottom: 20,
+    maxWidth: '92%',
+  },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  saveButton: {
+    flex: 1,
+    height: 52,
+    borderRadius: 16,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  saveButtonIdle: {
+    backgroundColor: 'rgba(52, 211, 153, 0.12)',
+    borderColor: 'rgba(52, 211, 153, 0.4)',
+  },
+  saveButtonActive: {
+    backgroundColor: '#34D399',
+    borderColor: '#34D399',
+  },
+  saveButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  saveTextIdle: {
+    color: '#34D399',
+  },
+  saveTextActive: {
+    color: '#000000',
+  },
+  navigateButtonContainer: {
+    flex: 1,
+    height: 52,
+    borderRadius: 16,
+    overflow: 'hidden',
+    shadowColor: '#FF2E93',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.5,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  navigateButtonGradient: {
+    width: '100%',
+    height: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  navigateButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  reviewsButton: {
+    width: 60,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: 'rgba(255, 255, 255, 0.15)',
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  reviewsBadge: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    backgroundColor: '#FF2E93',
+    borderRadius: 9999,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    minWidth: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reviewsBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+})

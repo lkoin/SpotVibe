@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Expo and build output
+.expo/
+.claude/
+dist/
+android/
+ios/
+
+# Environment files
+.env*
+
+# IDE configuration
+.idea/
+.vscode/
+*.iml
+
+# Operating system files
+.DS_Store
+Thumbs.db
