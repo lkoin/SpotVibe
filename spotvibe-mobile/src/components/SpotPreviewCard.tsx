@@ -1,0 +1,129 @@
+import React from 'react'
+import { View, Text, Image, TouchableOpacity, StyleSheet } from 'react-native'
+import { LinearGradient } from 'expo-linear-gradient'
+import { Star, Navigation } from 'lucide-react-native'
+import type { Spot } from '../lib/spots'
+
+export function SpotPreviewCard({ spot }: { spot: Spot }) {
+  if (!spot) return null
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.cardInner}>
+        {/* Spot Thumbnail */}
+        <Image source={spot.image} style={styles.thumbnail} />
+
+        {/* Spot Info */}
+        <View style={styles.infoContainer}>
+          <Text style={styles.categoryText}>{spot.category.toUpperCase()}</Text>
+          <Text style={styles.nameText} numberOfLines={1}>
+            {spot.name}
+          </Text>
+          <View style={styles.metaRow}>
+            <View style={styles.ratingRow}>
+              <Star size={13} color="#D4FF00" fill="#D4FF00" />
+              <Text style={styles.ratingText}>{spot.rating}</Text>
+            </View>
+            <View style={styles.dot} />
+            <Text style={styles.distanceText}>{spot.distance}</Text>
+          </View>
+        </View>
+
+        {/* Circular Action Button */}
+        <TouchableOpacity style={styles.navButton} activeOpacity={0.8}>
+          <LinearGradient
+            colors={['#FF2E93', '#7C3AED']}
+            style={styles.navGradient}
+          >
+            <Navigation size={18} color="#FFFFFF" fill="#FFFFFF" />
+          </LinearGradient>
+        </TouchableOpacity>
+      </View>
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  container: {
+    position: 'absolute',
+    bottom: 95,
+    left: 16,
+    right: 16,
+    zIndex: 30,
+  },
+  cardInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(9, 9, 11, 0.92)',
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+    padding: 12,
+    gap: 12,
+  },
+  thumbnail: {
+    width: 72,
+    height: 72,
+    borderRadius: 16,
+    resizeMode: 'cover',
+  },
+  infoContainer: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  categoryText: {
+    color: '#FF2E93',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  nameText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '800',
+    marginBottom: 4,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  ratingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  ratingText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  dot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.4)',
+  },
+  distanceText: {
+    color: 'rgba(255, 255, 255, 0.65)',
+    fontSize: 12,
+  },
+  navButton: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    overflow: 'hidden',
+    shadowColor: '#FF2E93',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.6,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  navGradient: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+})
