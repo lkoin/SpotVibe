@@ -1,10 +1,18 @@
 import React, { useCallback } from 'react'
 import { Alert, Image, Linking, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
-import { Star, Navigation } from 'lucide-react-native'
+import { Heart, Navigation, Star } from 'lucide-react-native'
 import type { Spot } from '../lib/spots'
+import { useFavorites } from '../context/FavoritesContext'
 
 export function SpotPreviewCard({ spot }: { spot: Spot }) {
+  const { isFavorite, toggleFavorite } = useFavorites()
+  const favorited = isFavorite(spot.id)
+
+  const handleFavorite = useCallback(() => {
+    toggleFavorite(spot.id)
+  }, [spot.id, toggleFavorite])
+
   const handleNavigate = useCallback(async () => {
     const { lat, lng } = spot
     const googleMapsWeb = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
@@ -34,7 +42,12 @@ export function SpotPreviewCard({ spot }: { spot: Spot }) {
     <View style={styles.container}>
       <View style={styles.cardInner}>
         {/* Spot Thumbnail */}
-        <Image source={spot.image} style={styles.thumbnail} />
+        <View>
+          <Image source={spot.image} style={styles.thumbnail} />
+          <TouchableOpacity style={styles.favOverlay} onPress={handleFavorite} activeOpacity={0.7}>
+            <Heart size={14} color={favorited ? '#FF2E93' : '#FFFFFF'} fill={favorited ? '#FF2E93' : 'none'} />
+          </TouchableOpacity>
+        </View>
 
         {/* Spot Info */}
         <View style={styles.infoContainer}>
@@ -146,6 +159,17 @@ const styles = StyleSheet.create({
   navGradient: {
     width: '100%',
     height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  favOverlay: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: 'rgba(0,0,0,0.55)',
     alignItems: 'center',
     justifyContent: 'center',
   },

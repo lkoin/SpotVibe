@@ -10,10 +10,10 @@ interface BottomNavbarProps {
   onTabChange: (tab: TabType) => void
 }
 
-const ITEMS: { id: TabType; label: string; icon: any; badge?: number }[] = [
+const ITEMS: { id: TabType; label: string; icon: any }[] = [
   { id: 'discover', label: 'Discover', icon: Compass },
   { id: 'map', label: 'Map', icon: Map },
-  { id: 'saved', label: 'Saved', icon: Heart, badge: 3 },
+  { id: 'saved', label: 'Saved', icon: Heart },
   { id: 'profile', label: 'Profile', icon: User },
 ]
 
@@ -44,11 +44,6 @@ export function BottomNavbar({ activeTab, onTabChange }: BottomNavbarProps) {
               ) : (
                 <View style={styles.inactiveIconBox}>
                   <Icon size={20} color="rgba(255, 255, 255, 0.45)" />
-                  {item.badge ? (
-                    <View style={styles.badge}>
-                      <Text style={styles.badgeText}>{item.badge}</Text>
-                    </View>
-                  ) : null}
                 </View>
               )}
 
@@ -116,22 +111,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
-  },
-  badge: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
-    backgroundColor: '#D4FF00',
-    borderRadius: 9999,
-    width: 16,
-    height: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeText: {
-    color: '#000000',
-    fontSize: 9,
-    fontWeight: '900',
   },
   label: {
     fontSize: 10,

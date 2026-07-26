@@ -1,27 +1,95 @@
-import React, { useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  View,
-  Text,
-  Image,
-  TouchableOpacity,
+  Linking,
+  Platform,
   ScrollView,
   StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  Image,
 } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
-import { Heart, Star, Navigation, Trash2 } from 'lucide-react-native'
-import { SPOTS } from '../lib/spots'
+import { Heart, Navigation, Star, Trash2 } from 'lucide-react-native'
+import { useFavorites } from '../context/FavoritesContext'
+import { useLocation } from '../context/locationContext'
+import { API_BASE_URL } from '../api/config'
+import { computeDistance, formatDistance } from '../api/spotsApi'
+
+interface ApiSpot {
+  id: number
+  name: string
+  description: string
+  category: string
+  address: string
+  city: string
+  latitude: number
+  longitude: number
+  imageUrl: string
+  rating: number
+}
+
+interface SavedSpot {
+  id: string
+  name: string
+  category: string
+  description: string
+  rating: number
+  imageUrl: string
+  lat: number
+  lng: number
+  distance?: string
+}
 
 export function SavedView() {
-  const [spotsList, setSpotsList] = useState(SPOTS.slice(0, 3))
-  const [activeFilter, setActiveFilter] = useState('All')
+  const { favoriteIds, toggleFavorite } = useFavorites()
+  const { latitude, longitude } = useLocation()
+  const [allSpots, setAllSpots] = useState<SavedSpot[]>([])
 
-  const removeSpot = (id: string) => {
-    setSpotsList((prev) => prev.filter((s) => s.id !== id))
-  }
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/spots`)
+        if (!res.ok) return
+        const data: ApiSpot[] = await res.json()
+        setAllSpots(
+          data.map((s) => {
+            let distance: string | undefined
+            if (latitude != null && longitude != null) {
+              distance = formatDistance(computeDistance(latitude, longitude, s.latitude, s.longitude))
+            }
+            return {
+              id: String(s.id),
+              name: s.name,
+              category: s.category,
+              description: s.description,
+              rating: s.rating ?? 0,
+              imageUrl: s.imageUrl,
+              lat: s.latitude,
+              lng: s.longitude,
+              distance,
+            }
+          }),
+        )
+      } catch {
+        // silent
+      }
+    }
+    load()
+  }, [latitude, longitude])
+
+  const spotsList = useMemo(() => allSpots.filter((s) => favoriteIds.has(s.id)), [allSpots, favoriteIds])
+
+  const handleNavigate = useCallback((lat: number, lng: number) => {
+    const url = Platform.OS === 'ios'
+      ? `maps://app?daddr=${lat},${lng}`
+      : `google.navigation:q=${lat},${lng}`
+    const fallback = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
+    Linking.canOpenURL(url).then((ok) => Linking.openURL(ok ? url : fallback))
+  }, [])
 
   return (
     <View style={styles.container}>
-      {/* Header */}
       <View style={styles.header}>
         <View style={styles.titleRow}>
           <Text style={styles.headerTitle}>Saved Spots</Text>
@@ -29,43 +97,15 @@ export function SavedView() {
             <Text style={styles.badgeText}>{spotsList.length}</Text>
           </View>
         </View>
-
-        {/* Filter Chips */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterScroll}
-        >
-          {['All', 'Secret Spots', 'Speakeasy', 'Viewpoints'].map((filter) => (
-            <TouchableOpacity
-              key={filter}
-              style={[
-                styles.chip,
-                activeFilter === filter && styles.chipActive,
-              ]}
-              onPress={() => setActiveFilter(filter)}
-            >
-              <Text
-                style={[
-                  styles.chipText,
-                  activeFilter === filter && styles.chipTextActive,
-                ]}
-              >
-                {filter}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
       </View>
 
-      {/* Saved Spots List */}
       <ScrollView
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
       >
         {spotsList.map((spot) => (
           <View key={spot.id} style={styles.card}>
-            <Image source={spot.image} style={styles.cardImage} />
+            <Image source={{ uri: spot.imageUrl }} style={styles.cardImage} />
             <LinearGradient
               colors={['transparent', 'rgba(0,0,0,0.85)']}
               style={styles.cardGradient}
@@ -73,7 +113,7 @@ export function SavedView() {
 
             <TouchableOpacity
               style={styles.deleteButton}
-              onPress={() => removeSpot(spot.id)}
+              onPress={() => toggleFavorite(spot.id)}
             >
               <Trash2 size={16} color="#FF2E93" />
             </TouchableOpacity>
@@ -86,10 +126,15 @@ export function SavedView() {
                 <View style={styles.ratingBox}>
                   <Star size={13} color="#D4FF00" fill="#D4FF00" />
                   <Text style={styles.ratingText}>{spot.rating}</Text>
-                  <Text style={styles.distText}>• {spot.distance}</Text>
+                  {spot.distance && (
+                    <>
+                      <Text style={styles.distText}>•</Text>
+                      <Text style={styles.distText}>{spot.distance}</Text>
+                    </>
+                  )}
                 </View>
 
-                <TouchableOpacity style={styles.navButton}>
+                <TouchableOpacity style={styles.navButton} onPress={() => handleNavigate(spot.lat, spot.lng)}>
                   <LinearGradient
                     colors={['#FF2E93', '#7C3AED']}
                     style={styles.navGradient}
@@ -149,30 +194,6 @@ const styles = StyleSheet.create({
     color: '#000000',
     fontSize: 12,
     fontWeight: '900',
-  },
-  filterScroll: {
-    gap: 8,
-  },
-  chip: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderRadius: 9999,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  chipActive: {
-    backgroundColor: '#FF2E93',
-    borderColor: '#FF2E93',
-  },
-  chipText: {
-    color: 'rgba(255, 255, 255, 0.7)',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  chipTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '800',
   },
   listContent: {
     paddingHorizontal: 20,

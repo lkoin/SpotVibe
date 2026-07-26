@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react'
+import React, { useCallback } from 'react'
 import {
   Linking,
   Platform,
@@ -11,17 +11,15 @@ import {
 import { LinearGradient } from 'expo-linear-gradient'
 import { Heart, Navigation, MessageCircle, Star } from 'lucide-react-native'
 import { Spot } from '../data/mockSpots'
+import { useFavorites } from '../context/FavoritesContext'
 
 interface SpotCardProps {
   spot: Spot
 }
 
 export function SpotCard({ spot }: SpotCardProps) {
-  const [saved, setSaved] = useState(false)
-
-  const toggleSave = () => {
-    setSaved((prev) => !prev)
-  }
+  const { isFavorite, toggleFavorite } = useFavorites()
+  const saved = isFavorite(spot.id)
 
   const handleNavigate = useCallback(async () => {
     const lat = spot.lat
@@ -92,7 +90,7 @@ export function SpotCard({ spot }: SpotCardProps) {
               styles.saveButton,
               saved ? styles.saveButtonActive : styles.saveButtonIdle,
             ]}
-            onPress={toggleSave}
+            onPress={() => toggleFavorite(spot.id)}
             activeOpacity={0.8}
           >
             <Heart

@@ -114,18 +114,27 @@ function computeRegion(spots: MappedSpot[]) {
 }
 
 export function MapScreenView() {
-  const { latitude, longitude, isLoading, refreshKey, refreshLocation } = useLocation()
+  const { latitude, longitude, isLoading, refreshLocation } = useLocation()
   const insets = useSafeAreaInsets()
   const mapRef = useRef<MapView>(null)
+  const pendingRecenter = useRef(false)
   const [spots, setSpots] = useState<MappedSpot[]>(FALLBACK_SPOTS)
   const [spotsLoading, setSpotsLoading] = useState(true)
-  const [selectedId, setSelectedId] = useState<string>(spots[0].id)
-  const selectedSpot = spots.find((s) => s.id === selectedId) || spots[0]
-  const REGION = useRef(computeRegion(spots))
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const selectedSpot = selectedId ? spots.find((s) => s.id === selectedId) ?? null : null
+
+  const initialRegion = useRef(
+    latitude && longitude
+      ? { latitude, longitude, latitudeDelta: 0.04, longitudeDelta: 0.04 }
+      : computeRegion(spots),
+  )
 
   useEffect(() => {
-    REGION.current = computeRegion(spots)
-  }, [spots])
+    if (latitude && longitude && pendingRecenter.current && mapRef.current) {
+      pendingRecenter.current = false
+      mapRef.current.animateToRegion({ latitude, longitude, latitudeDelta: 0.04, longitudeDelta: 0.04 }, 500)
+    }
+  }, [latitude, longitude])
 
   useEffect(() => {
     let cancelled = false
@@ -134,12 +143,10 @@ export function MapScreenView() {
         const data = await fetchSpots(latitude, longitude)
         if (!cancelled) {
           setSpots(data)
-          setSelectedId(data[0]?.id ?? '')
         }
       } catch {
         if (!cancelled) {
           console.warn('Failed to fetch spots from API, using fallback data')
-          setSpots(FALLBACK_SPOTS)
         }
       } finally {
         if (!cancelled) setSpotsLoading(false)
@@ -149,18 +156,8 @@ export function MapScreenView() {
     return () => { cancelled = true }
   }, [])
 
-  useEffect(() => {
-    if (latitude && longitude) {
-      mapRef.current?.animateToRegion({
-        latitude,
-        longitude,
-        latitudeDelta: 0.04,
-        longitudeDelta: 0.04,
-      }, 500)
-    }
-  }, [refreshKey, latitude, longitude])
-
   const handleRecenter = useCallback(async () => {
+    pendingRecenter.current = true
     await refreshLocation()
   }, [refreshLocation])
 
@@ -175,7 +172,7 @@ export function MapScreenView() {
         provider={PROVIDER_GOOGLE}
         style={styles.map}
         customMapStyle={DARK_MAP_STYLE}
-        initialRegion={REGION.current}
+        initialRegion={initialRegion.current}
         showsUserLocation={true}
         showsMyLocationButton={false}
         mapPadding={{ top: insets.top + 60, bottom: 120, left: 10, right: 10 }}
