@@ -1,68 +1,117 @@
-import React, { useState } from 'react'
-import { View, StyleSheet, TouchableOpacity, Image, Text } from 'react-native'
-import MapView, { Marker, PROVIDER_DEFAULT } from 'react-native-maps'
-import { SPOTS, Spot } from '../lib/spots'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { View, StyleSheet, TouchableOpacity, Image } from 'react-native'
+import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps'
+import { Locate } from 'lucide-react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { SPOTS } from '../lib/spots'
+import { useLocation } from '../context/locationContext'
 import { MapSearchBar } from './MapSearchBar'
 import { SpotPreviewCard } from './SpotPreviewCard'
 
 const DARK_MAP_STYLE = [
-  { elementType: 'geometry', stylers: [{ color: '#09090b' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#09090b' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#74747b' }] },
+  { elementType: 'geometry', stylers: [{ color: '#1c1c1e' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#1c1c1e' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#8e8e93' }] },
   {
     featureType: 'administrative.locality',
     elementType: 'labels.text.fill',
-    stylers: [{ color: '#9b9ba1' }],
+    stylers: [{ color: '#aeaeb2' }],
   },
   {
     featureType: 'poi',
     elementType: 'labels.text.fill',
-    stylers: [{ color: '#616168' }],
+    stylers: [{ color: '#8e8e93' }],
   },
   {
     featureType: 'poi.park',
     elementType: 'geometry',
-    stylers: [{ color: '#121216' }],
+    stylers: [{ color: '#2c2c2e' }],
   },
   {
     featureType: 'road',
     elementType: 'geometry',
-    stylers: [{ color: '#1a1a20' }],
+    stylers: [{ color: '#3a3a3c' }],
   },
   {
     featureType: 'road',
     elementType: 'geometry.stroke',
-    stylers: [{ color: '#111115' }],
+    stylers: [{ color: '#2c2c2e' }],
   },
   {
     featureType: 'road.highway',
     elementType: 'geometry',
-    stylers: [{ color: '#272730' }],
+    stylers: [{ color: '#48484a' }],
+  },
+  {
+    featureType: 'road.highway',
+    elementType: 'labels',
+    stylers: [{ visibility: 'off' }],
+  },
+  {
+    featureType: 'road.arterial',
+    elementType: 'labels',
+    stylers: [{ visibility: 'off' }],
   },
   {
     featureType: 'water',
     elementType: 'geometry',
-    stylers: [{ color: '#030304' }],
+    stylers: [{ color: '#0a0a0d' }],
   },
 ]
 
+function computeRegion() {
+  const lats = SPOTS.map((s) => s.lat)
+  const lngs = SPOTS.map((s) => s.lng)
+  const minLat = Math.min(...lats)
+  const maxLat = Math.max(...lats)
+  const minLng = Math.min(...lngs)
+  const maxLng = Math.max(...lngs)
+  return {
+    latitude: (minLat + maxLat) / 2,
+    longitude: (minLng + maxLng) / 2,
+    latitudeDelta: Math.max((maxLat - minLat) * 1.5, 0.02),
+    longitudeDelta: Math.max((maxLng - minLng) * 1.5, 0.02),
+  }
+}
+
 export function MapScreenView() {
+  const { latitude, longitude, isLoading, refreshKey, refreshLocation } = useLocation()
+  const insets = useSafeAreaInsets()
+  const mapRef = useRef<MapView>(null)
   const [selectedId, setSelectedId] = useState<string>(SPOTS[0].id)
   const selectedSpot = SPOTS.find((s) => s.id === selectedId) || SPOTS[0]
+  const REGION = useRef(computeRegion())
+
+  useEffect(() => {
+    if (latitude && longitude) {
+      mapRef.current?.animateToRegion({
+        latitude,
+        longitude,
+        latitudeDelta: 0.04,
+        longitudeDelta: 0.04,
+      }, 500)
+    }
+  }, [refreshKey, latitude, longitude])
+
+  const handleRecenter = useCallback(async () => {
+    await refreshLocation()
+  }, [refreshLocation])
+
+  if (isLoading) {
+    return <View style={styles.container} />
+  }
 
   return (
     <View style={styles.container}>
-      {/* Native MapView */}
       <MapView
-        provider={PROVIDER_DEFAULT}
+        ref={mapRef}
+        provider={PROVIDER_GOOGLE}
         style={styles.map}
         customMapStyle={DARK_MAP_STYLE}
-        initialRegion={{
-          latitude: 52.2319,
-          longitude: 21.0067,
-          latitudeDelta: 0.04,
-          longitudeDelta: 0.04,
-        }}
+        initialRegion={REGION.current}
+        showsUserLocation={true}
+        showsMyLocationButton={false}
+        mapPadding={{ top: insets.top + 60, bottom: 120, left: 10, right: 10 }}
       >
         {SPOTS.map((spot) => {
           const isSelected = spot.id === selectedId
@@ -86,10 +135,12 @@ export function MapScreenView() {
         })}
       </MapView>
 
-      {/* Floating Top Search Bar */}
       <MapSearchBar />
 
-      {/* Floating Bottom Preview Card */}
+      <TouchableOpacity style={styles.recenterButton} activeOpacity={0.6} onPress={handleRecenter}>
+        <Locate size={18} color="#A0A0A0" />
+      </TouchableOpacity>
+
       <SpotPreviewCard spot={selectedSpot} />
     </View>
   )
@@ -143,5 +194,19 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     resizeMode: 'cover',
+  },
+  recenterButton: {
+    position: 'absolute',
+    bottom: 215,
+    right: 16,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 30,
   },
 })

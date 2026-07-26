@@ -2,10 +2,12 @@ import React from 'react'
 import { View, TextInput, TouchableOpacity, StyleSheet } from 'react-native'
 import { Search, SlidersHorizontal } from 'lucide-react-native'
 import { LinearGradient } from 'expo-linear-gradient'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 export function MapSearchBar() {
+  const insets = useSafeAreaInsets()
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top + 10 }]}>
       <View style={styles.searchPill}>
         <Search size={16} color="rgba(255, 255, 255, 0.5)" />
         <TextInput
@@ -29,10 +31,10 @@ export function MapSearchBar() {
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    top: 50,
+    top: 0,
     left: 16,
     right: 16,
-    zIndex: 30,
+    zIndex: 10,
   },
   searchPill: {
     flexDirection: 'row',

@@ -3,23 +3,21 @@ import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { MapPin, ChevronDown } from 'lucide-react-native'
 import * as Location from 'expo-location'
 import { useAuth } from '../context/authContext'
+import { useLocation } from '../context/locationContext'
 
 export function TopBar() {
   const [cityName, setCityName] = useState('Warszawa')
   const { userToken } = useAuth()
+  const { latitude, longitude } = useLocation()
 
   useEffect(() => {
     async function getUserCity() {
-      try {
-        const { status } = await Location.requestForegroundPermissionsAsync()
-        if (status !== 'granted') return
+      if (!latitude || !longitude) return
 
-        const location = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-        })
+      try {
         const place = await Location.reverseGeocodeAsync({
-          latitude: location.coords.latitude,
-          longitude: location.coords.longitude,
+          latitude,
+          longitude,
         })
         const detectedCity = place[0]?.city || place[0]?.subregion || place[0]?.district
 
@@ -30,7 +28,7 @@ export function TopBar() {
     }
 
     getUserCity()
-  }, [])
+  }, [latitude, longitude])
 
   return (
     <View style={styles.container}>

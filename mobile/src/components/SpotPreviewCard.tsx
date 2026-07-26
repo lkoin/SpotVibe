@@ -46,7 +46,7 @@ export function SpotPreviewCard({ spot }: { spot: Spot }) {
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    bottom: 95,
+    bottom: 105,
     left: 16,
     right: 16,
     zIndex: 30,
