@@ -1,10 +1,12 @@
-import React, { useState } from 'react'
+import React, { useCallback, useState } from 'react'
 import {
-  View,
-  Text,
-  Image,
-  TouchableOpacity,
+  Linking,
+  Platform,
   StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  Image,
 } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { Heart, Navigation, MessageCircle, Star } from 'lucide-react-native'
@@ -20,6 +22,24 @@ export function SpotCard({ spot }: SpotCardProps) {
   const toggleSave = () => {
     setSaved((prev) => !prev)
   }
+
+  const handleNavigate = useCallback(async () => {
+    const lat = spot.lat
+    const lng = spot.lng
+    if (lat == null || lng == null) return
+
+    const googleMapsWeb = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
+
+    if (Platform.OS === 'ios') {
+      const appleMaps = `maps://app?daddr=${lat},${lng}`
+      const canOpen = await Linking.canOpenURL(appleMaps)
+      await Linking.openURL(canOpen ? appleMaps : googleMapsWeb)
+    } else {
+      const googleNav = `google.navigation:q=${lat},${lng}`
+      const canOpen = await Linking.canOpenURL(googleNav)
+      await Linking.openURL(canOpen ? googleNav : googleMapsWeb)
+    }
+  }, [spot.lat, spot.lng])
 
   return (
     <View style={styles.cardContainer}>
@@ -57,7 +77,7 @@ export function SpotCard({ spot }: SpotCardProps) {
         </View>
           <Text style={styles.vibeText}>{spot.category}</Text>
           <Text style={styles.dotSeparator}>•</Text>
-          <Text style={styles.distanceText}>2.1 km</Text>
+          <Text style={styles.distanceText}>{spot.distance ?? '—'}</Text>
         </View>
 
         {/* Title and Description */}
@@ -94,6 +114,7 @@ export function SpotCard({ spot }: SpotCardProps) {
           <TouchableOpacity
             style={styles.navigateButtonContainer}
             activeOpacity={0.8}
+            onPress={handleNavigate}
           >
             <LinearGradient
               colors={['#FF2E93', '#7C3AED']}

@@ -42,9 +42,10 @@ public class SpotService {
     @Transactional
     public SpotResponse create(SpotRequest request) {
         validate(request);
+        double rating = request.rating() != null ? request.rating() : 4.5;
         Spot spot = new Spot(request.name().trim(), request.description().trim(), request.category().trim(),
                 request.address().trim(), request.city().trim(), request.latitude(), request.longitude(),
-                hasText(request.imageUrl()) ? request.imageUrl().trim() : null);
+                hasText(request.imageUrl()) ? request.imageUrl().trim() : null, rating);
         return toResponse(spotRepository.save(spot));
     }
 
@@ -67,9 +68,10 @@ public class SpotService {
     }
 
     private void apply(Spot spot, SpotRequest request) {
+        double rating = request.rating() != null ? request.rating() : 4.5;
         spot.update(request.name().trim(), request.description().trim(), request.category().trim(),
                 request.address().trim(), request.city().trim(), request.latitude(), request.longitude(),
-                hasText(request.imageUrl()) ? request.imageUrl().trim() : null);
+                hasText(request.imageUrl()) ? request.imageUrl().trim() : null, rating);
     }
 
     private void validate(SpotRequest request) {
@@ -98,6 +100,6 @@ public class SpotService {
     private SpotResponse toResponse(Spot spot) {
         return new SpotResponse(spot.getId(), spot.getName(), spot.getDescription(), spot.getCategory(),
                 spot.getAddress(), spot.getCity(), spot.getLatitude(), spot.getLongitude(), spot.getImageUrl(),
-                spot.getCreatedAt(), spot.getUpdatedAt());
+                spot.getRating(), spot.getCreatedAt(), spot.getUpdatedAt());
     }
 }

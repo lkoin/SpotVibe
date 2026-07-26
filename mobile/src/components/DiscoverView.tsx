@@ -12,6 +12,9 @@ import { TopBar } from './TopBar';
 import { SpotCard } from './SpotCard';
 import { VibesSheet } from './VibesSheet';
 import { Spot } from '../data/mockSpots';
+import { useLocation } from '../context/locationContext';
+import { API_BASE_URL } from '../api/config';
+import { computeDistance, formatDistance } from '../api/spotsApi';
 
 interface SpotResponse {
   id: number;
@@ -23,10 +26,12 @@ interface SpotResponse {
   latitude: number;
   longitude: number;
   imageUrl: string;
+  rating: number;
 }
 
 export function DiscoverView() {
   const { height: windowHeight } = useWindowDimensions();
+  const { latitude, longitude } = useLocation();
   const [spots, setSpots] = useState<Spot[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +41,7 @@ export function DiscoverView() {
     setError(null);
 
     try {
-      const response = await fetch('http://192.168.0.224:8080/api/spots');
+      const response = await fetch(`${API_BASE_URL}/spots`);
 
       if (!response.ok) {
         throw new Error(`Unable to load spots (${response.status})`);
@@ -44,23 +49,33 @@ export function DiscoverView() {
 
       const data: SpotResponse[] = await response.json();
       setSpots(
-        data.map((spot) => ({
-          id: String(spot.id),
-          name: spot.name,
-          category: spot.category,
-          description: spot.description,
-          imageUrl: spot.imageUrl,
-          rating: 0,
-          reviewsCount: 0,
-          isSecret: false,
-        })),
+        data.map((spot) => {
+          let distance: string | undefined
+          if (latitude != null && longitude != null) {
+            const km = computeDistance(latitude, longitude, spot.latitude, spot.longitude)
+            distance = formatDistance(km)
+          }
+          return {
+            id: String(spot.id),
+            name: spot.name,
+            category: spot.category,
+            description: spot.description,
+            imageUrl: spot.imageUrl,
+            rating: spot.rating ?? 0,
+            reviewsCount: 0,
+            isSecret: false,
+            lat: spot.latitude,
+            lng: spot.longitude,
+            distance,
+          }
+        }),
       );
     } catch (fetchError) {
       setError(fetchError instanceof Error ? fetchError.message : 'Unable to load spots.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [latitude, longitude]);
 
   useEffect(() => {
     fetchSpots();

@@ -7,6 +7,9 @@ export interface Spot {
   reviewsCount: number;
   imageUrl: string;
   isSecret: boolean;
+  lat?: number;
+  lng?: number;
+  distance?: string;
 }
 
 export const MOCK_SPOTS: Spot[] = [

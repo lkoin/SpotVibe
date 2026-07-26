@@ -1,0 +1,21 @@
+# Docker & Database persistence
+postgres_data/
+*.db
+*.sqlite
+
+# Python (for fetch scripts & virtual environments)
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+env/
+
+# Environment / Local Secrets
+.env
+.env.local
+
+# IDEs & OS
+.DS_Store
+.idea/
+.vscode/

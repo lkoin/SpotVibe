@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { View, StyleSheet, TouchableOpacity, Image } from 'react-native'
+import { View, StyleSheet, TouchableOpacity, Image, ActivityIndicator } from 'react-native'
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps'
 import { Locate } from 'lucide-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { SPOTS } from '../lib/spots'
+import { SPOTS as FALLBACK_SPOTS } from '../lib/spots'
 import { useLocation } from '../context/locationContext'
+import { fetchSpots, type MappedSpot } from '../api/spotsApi'
 import { MapSearchBar } from './MapSearchBar'
 import { SpotPreviewCard } from './SpotPreviewCard'
 
@@ -89,9 +90,17 @@ const DARK_MAP_STYLE = [
   },
 ]
 
-function computeRegion() {
-  const lats = SPOTS.map((s) => s.lat)
-  const lngs = SPOTS.map((s) => s.lng)
+function computeRegion(spots: MappedSpot[]) {
+  if (spots.length === 0) {
+    return {
+      latitude: 50.5503,
+      longitude: 21.6571,
+      latitudeDelta: 0.08,
+      longitudeDelta: 0.08,
+    }
+  }
+  const lats = spots.map((s) => s.lat)
+  const lngs = spots.map((s) => s.lng)
   const minLat = Math.min(...lats)
   const maxLat = Math.max(...lats)
   const minLng = Math.min(...lngs)
@@ -108,9 +117,37 @@ export function MapScreenView() {
   const { latitude, longitude, isLoading, refreshKey, refreshLocation } = useLocation()
   const insets = useSafeAreaInsets()
   const mapRef = useRef<MapView>(null)
-  const [selectedId, setSelectedId] = useState<string>(SPOTS[0].id)
-  const selectedSpot = SPOTS.find((s) => s.id === selectedId) || SPOTS[0]
-  const REGION = useRef(computeRegion())
+  const [spots, setSpots] = useState<MappedSpot[]>(FALLBACK_SPOTS)
+  const [spotsLoading, setSpotsLoading] = useState(true)
+  const [selectedId, setSelectedId] = useState<string>(spots[0].id)
+  const selectedSpot = spots.find((s) => s.id === selectedId) || spots[0]
+  const REGION = useRef(computeRegion(spots))
+
+  useEffect(() => {
+    REGION.current = computeRegion(spots)
+  }, [spots])
+
+  useEffect(() => {
+    let cancelled = false
+    const load = async () => {
+      try {
+        const data = await fetchSpots(latitude, longitude)
+        if (!cancelled) {
+          setSpots(data)
+          setSelectedId(data[0]?.id ?? '')
+        }
+      } catch {
+        if (!cancelled) {
+          console.warn('Failed to fetch spots from API, using fallback data')
+          setSpots(FALLBACK_SPOTS)
+        }
+      } finally {
+        if (!cancelled) setSpotsLoading(false)
+      }
+    }
+    load()
+    return () => { cancelled = true }
+  }, [])
 
   useEffect(() => {
     if (latitude && longitude) {
@@ -143,7 +180,7 @@ export function MapScreenView() {
         showsMyLocationButton={false}
         mapPadding={{ top: insets.top + 60, bottom: 120, left: 10, right: 10 }}
       >
-        {SPOTS.map((spot) => {
+        {spots.map((spot) => {
           const isSelected = spot.id === selectedId
           return (
             <Marker
@@ -167,11 +204,17 @@ export function MapScreenView() {
 
       <MapSearchBar />
 
+      {spotsLoading && (
+        <View style={styles.loadingOverlay}>
+          <ActivityIndicator size="small" color="#D4FF00" />
+        </View>
+      )}
+
       <TouchableOpacity style={styles.recenterButton} activeOpacity={0.6} onPress={handleRecenter}>
         <Locate size={18} color="#A0A0A0" />
       </TouchableOpacity>
 
-      <SpotPreviewCard spot={selectedSpot} />
+      {selectedSpot && <SpotPreviewCard spot={selectedSpot} />}
     </View>
   )
 }
@@ -224,6 +267,14 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     resizeMode: 'cover',
+  },
+  loadingOverlay: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    marginLeft: -12,
+    marginTop: -12,
+    zIndex: 30,
   },
   recenterButton: {
     position: 'absolute',

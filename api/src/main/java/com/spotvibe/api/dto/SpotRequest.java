@@ -10,5 +10,6 @@ public record SpotRequest(
         String city,
         BigDecimal latitude,
         BigDecimal longitude,
-        String imageUrl) {
+        String imageUrl,
+        Double rating) {
 }

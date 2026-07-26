@@ -13,6 +13,7 @@ public record SpotResponse(
         BigDecimal latitude,
         BigDecimal longitude,
         String imageUrl,
+        double rating,
         Instant createdAt,
         Instant updatedAt) {
 }

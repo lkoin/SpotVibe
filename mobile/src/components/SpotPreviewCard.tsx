@@ -1,10 +1,33 @@
-import React from 'react'
-import { View, Text, Image, TouchableOpacity, StyleSheet } from 'react-native'
+import React, { useCallback } from 'react'
+import { Alert, Image, Linking, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { Star, Navigation } from 'lucide-react-native'
 import type { Spot } from '../lib/spots'
 
 export function SpotPreviewCard({ spot }: { spot: Spot }) {
+  const handleNavigate = useCallback(async () => {
+    const { lat, lng } = spot
+    const googleMapsWeb = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
+
+    if (Platform.OS === 'ios') {
+      const appleMaps = `maps://app?daddr=${lat},${lng}`
+      const canOpen = await Linking.canOpenURL(appleMaps)
+      if (canOpen) {
+        await Linking.openURL(appleMaps)
+      } else {
+        await Linking.openURL(googleMapsWeb)
+      }
+    } else {
+      const googleNav = `google.navigation:q=${lat},${lng}`
+      const canOpen = await Linking.canOpenURL(googleNav)
+      if (canOpen) {
+        await Linking.openURL(googleNav)
+      } else {
+        await Linking.openURL(googleMapsWeb)
+      }
+    }
+  }, [spot.lat, spot.lng])
+
   if (!spot) return null
 
   return (
@@ -30,7 +53,7 @@ export function SpotPreviewCard({ spot }: { spot: Spot }) {
         </View>
 
         {/* Circular Action Button */}
-        <TouchableOpacity style={styles.navButton} activeOpacity={0.8}>
+        <TouchableOpacity style={styles.navButton} activeOpacity={0.8} onPress={handleNavigate}>
           <LinearGradient
             colors={['#FF2E93', '#7C3AED']}
             style={styles.navGradient}

@@ -43,6 +43,9 @@ public class Spot {
     @Column(length = 1_000)
     private String imageUrl;
 
+    @Column(nullable = false)
+    private double rating = 4.5;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -53,8 +56,8 @@ public class Spot {
     }
 
     public Spot(String name, String description, String category, String address, String city,
-                BigDecimal latitude, BigDecimal longitude, String imageUrl) {
-        update(name, description, category, address, city, latitude, longitude, imageUrl);
+                BigDecimal latitude, BigDecimal longitude, String imageUrl, double rating) {
+        update(name, description, category, address, city, latitude, longitude, imageUrl, rating);
     }
 
     @PrePersist
@@ -78,11 +81,12 @@ public class Spot {
     public BigDecimal getLatitude() { return latitude; }
     public BigDecimal getLongitude() { return longitude; }
     public String getImageUrl() { return imageUrl; }
+    public double getRating() { return rating; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 
     public void update(String name, String description, String category, String address, String city,
-                       BigDecimal latitude, BigDecimal longitude, String imageUrl) {
+                       BigDecimal latitude, BigDecimal longitude, String imageUrl, double rating) {
         this.name = name;
         this.description = description;
         this.category = category;
@@ -91,5 +95,6 @@ public class Spot {
         this.latitude = latitude;
         this.longitude = longitude;
         this.imageUrl = imageUrl;
+        this.rating = rating;
     }
 }
