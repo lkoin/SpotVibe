@@ -28,6 +28,36 @@ const DARK_MAP_STYLE = [
     stylers: [{ color: '#2c2c2e' }],
   },
   {
+    featureType: 'poi.park',
+    elementType: 'labels',
+    stylers: [{ visibility: 'simplified' }],
+  },
+  {
+    featureType: 'poi.business',
+    elementType: 'all',
+    stylers: [{ visibility: 'off' }],
+  },
+  {
+    featureType: 'poi.medical',
+    elementType: 'all',
+    stylers: [{ visibility: 'off' }],
+  },
+  {
+    featureType: 'poi.government',
+    elementType: 'all',
+    stylers: [{ visibility: 'off' }],
+  },
+  {
+    featureType: 'poi.school',
+    elementType: 'all',
+    stylers: [{ visibility: 'off' }],
+  },
+  {
+    featureType: 'transit',
+    elementType: 'all',
+    stylers: [{ visibility: 'off' }],
+  },
+  {
     featureType: 'road',
     elementType: 'geometry',
     stylers: [{ color: '#3a3a3c' }],
