@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import React, { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react'
+import React, { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { API_BASE_URL } from '../api/config'
 
 const AUTH_URL = `${API_BASE_URL}/auth`
@@ -47,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [userToken, setUserToken] = useState<string | null>(null)
+  const mounted = useRef(true)
 
   useEffect(() => {
     const restoreSession = async () => {
@@ -56,19 +57,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           AsyncStorage.getItem(USER_KEY),
         ])
 
-        if (storedToken && storedUser) {
+        if (storedToken && storedUser && mounted.current) {
           setUserToken(storedToken)
           setUser(JSON.parse(storedUser) as AuthUser)
         }
       } finally {
-        setIsLoading(false)
+        if (mounted.current) setIsLoading(false)
       }
     }
 
-    restoreSession()
+    void restoreSession()
+    return () => { mounted.current = false }
   }, [])
 
-  const persistSession = async (response: AuthApiResponse) => {
+  const persistSession = useCallback(async (response: AuthApiResponse) => {
     const authenticatedUser: AuthUser = {
       id: response.userId,
       username: response.username,
@@ -81,16 +83,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       AsyncStorage.setItem(TOKEN_KEY, response.token),
       AsyncStorage.setItem(USER_KEY, JSON.stringify(authenticatedUser)),
     ])
-    setUserToken(response.token)
-    setUser(authenticatedUser)
-  }
+    if (mounted.current) {
+      setUserToken(response.token)
+      setUser(authenticatedUser)
+    }
+  }, [])
 
-  const request = async (path: 'login' | 'register', body: object) => {
-    const response = await fetch(`${AUTH_URL}/${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
+  const request = useCallback(async (path: 'login' | 'register', body: object) => {
+    let response: Response
+    try {
+      response = await fetch(`${AUTH_URL}/${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+    } catch {
+      throw new Error('Nie można połączyć się z serwerem. Spróbuj ponownie później.')
+    }
 
     const payload = await response.json().catch(() => null)
     if (!response.ok) {
@@ -98,35 +107,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     return payload as AuthApiResponse
-  }
+  }, [])
 
-  const login = async (emailOrUsername: string, password: string) => {
+  const login = useCallback(async (emailOrUsername: string, password: string) => {
     const response = await request('login', { emailOrUsername, password })
     await persistSession(response)
-  }
+  }, [persistSession, request])
 
-  const register = async (data: RegisterData) => {
+  const register = useCallback(async (data: RegisterData) => {
     const response = await request('register', data)
     await persistSession(response)
-  }
+  }, [persistSession, request])
 
-  const updateUser = (updates: Partial<AuthUser>) => {
+  const updateUser = useCallback((updates: Partial<AuthUser>) => {
     setUser((prev) => {
       if (!prev) return prev
       const updated = { ...prev, ...updates }
       AsyncStorage.setItem(USER_KEY, JSON.stringify(updated)).catch(() => undefined)
       return updated
     })
-  }
+  }, [])
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     const token = userToken
     await Promise.all([
       AsyncStorage.removeItem(TOKEN_KEY),
       AsyncStorage.removeItem(USER_KEY),
     ])
-    setUser(null)
-    setUserToken(null)
+    if (mounted.current) {
+      setUser(null)
+      setUserToken(null)
+    }
 
     if (token) {
       fetch(`${AUTH_URL}/logout`, {
@@ -134,11 +145,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         headers: { Authorization: `Bearer ${token}` },
       }).catch(() => undefined)
     }
-  }
+  }, [userToken])
 
   const value = useMemo(
     () => ({ user, isLoading, userToken, login, register, logout, updateUser }),
-    [user, isLoading, userToken, updateUser],
+    [user, isLoading, userToken, login, register, logout, updateUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

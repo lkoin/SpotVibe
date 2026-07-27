@@ -1,11 +1,11 @@
 import React, { useCallback } from 'react'
-import { Alert, Image, Linking, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Image, Linking, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { Heart, Navigation, Star } from 'lucide-react-native'
 import type { Spot } from '../lib/spots'
 import { useFavorites } from '../context/FavoritesContext'
 
-export function SpotPreviewCard({ spot }: { spot: Spot }) {
+export const SpotPreviewCard = React.memo(function SpotPreviewCard({ spot }: { spot: Spot }) {
   const { isFavorite, toggleFavorite } = useFavorites()
   const favorited = isFavorite(spot.id)
 
@@ -77,7 +77,7 @@ export function SpotPreviewCard({ spot }: { spot: Spot }) {
       </View>
     </View>
   )
-}
+})
 
 const styles = StyleSheet.create({
   container: {

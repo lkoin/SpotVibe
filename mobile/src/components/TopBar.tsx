@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { MapPin, ChevronDown } from 'lucide-react-native'
 import * as Location from 'expo-location'
@@ -10,11 +10,14 @@ import { BASE_URL } from '../api/config'
 
 const CITY_KEY = '@spotvibe:city-name'
 
-export function TopBar() {
+export const TopBar = React.memo(function TopBar() {
   const [cityName, setCityName] = useState<string | null>(null)
   const [avatarUri, setAvatarUri] = useState<string | null>(null)
   const { userToken, user } = useAuth()
   const { latitude, longitude } = useLocation()
+  const mounted = useRef(true)
+
+  useEffect(() => () => { mounted.current = false }, [])
 
   useEffect(() => {
     if (!userToken) {
@@ -23,11 +26,13 @@ export function TopBar() {
     }
     getProfile(userToken)
       .then((profile) => {
+        if (!mounted.current) return
         if (profile.avatarUrl) {
           setAvatarUri(`${BASE_URL}${profile.avatarUrl}`)
         }
       })
       .catch(() => {
+        if (!mounted.current) return
         if (user?.avatarUrl) {
           setAvatarUri(`${BASE_URL}${user.avatarUrl}`)
         }
@@ -36,8 +41,8 @@ export function TopBar() {
 
   useEffect(() => {
     AsyncStorage.getItem(CITY_KEY).then((cached) => {
-      if (cached) setCityName(cached)
-    })
+      if (cached && mounted.current) setCityName(cached)
+    }).catch(() => undefined)
   }, [])
 
   useEffect(() => {
@@ -52,8 +57,8 @@ export function TopBar() {
         const detectedCity = place[0]?.city || place[0]?.subregion || place[0]?.district
 
         if (detectedCity) {
-          setCityName(detectedCity)
-          AsyncStorage.setItem(CITY_KEY, detectedCity)
+          if (mounted.current) setCityName(detectedCity)
+          void AsyncStorage.setItem(CITY_KEY, detectedCity).catch(() => undefined)
         }
       } catch {
         // Location unavailable.
@@ -84,7 +89,7 @@ export function TopBar() {
       </View>
     </View>
   )
-}
+})
 
 const styles = StyleSheet.create({
   container: { position: 'absolute', top: 50, left: 16, right: 16, zIndex: 30 },

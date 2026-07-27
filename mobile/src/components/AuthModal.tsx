@@ -45,7 +45,7 @@ export function AuthModal({ isVisible, onClose }: AuthModalProps) {
         style={styles.overlay}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Pressable style={StyleSheet.absoluteFillObject} onPress={onClose} />
         <BlurView intensity={30} tint="dark" style={styles.modal}>
           <View style={styles.header}>
             <View>

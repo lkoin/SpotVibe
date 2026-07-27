@@ -25,11 +25,14 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true)
   const [refreshKey, setRefreshKey] = useState(0)
   const fetchedOnce = useRef(false)
+  const mounted = useRef(true)
 
   const cacheAndSet = useCallback((lat: number, lng: number) => {
-    setLatitude(lat)
-    setLongitude(lng)
-    AsyncStorage.setItem(LOCATION_KEY, JSON.stringify({ latitude: lat, longitude: lng }))
+    if (mounted.current) {
+      setLatitude(lat)
+      setLongitude(lng)
+    }
+    void AsyncStorage.setItem(LOCATION_KEY, JSON.stringify({ latitude: lat, longitude: lng })).catch(() => undefined)
   }, [])
 
   const fetchLocation = useCallback(async () => {
@@ -52,17 +55,20 @@ export function LocationProvider({ children }: { children: ReactNode }) {
         const stored = await AsyncStorage.getItem(LOCATION_KEY)
         if (stored) {
           const { latitude: lat, longitude: lng } = JSON.parse(stored) as CachedCoords
-          setLatitude(lat)
-          setLongitude(lng)
+          if (mounted.current) {
+            setLatitude(lat)
+            setLongitude(lng)
+          }
           fetchedOnce.current = true
         }
       } catch {
         // ignore parse errors
       } finally {
-        setIsLoading(false)
+        if (mounted.current) setIsLoading(false)
       }
     }
-    init()
+    void init()
+    return () => { mounted.current = false }
   }, [])
 
   useEffect(() => {
@@ -74,7 +80,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
 
   const refreshLocation = useCallback(async () => {
     await fetchLocation()
-    setRefreshKey((k) => k + 1)
+    if (mounted.current) setRefreshKey((k) => k + 1)
   }, [fetchLocation])
 
   const value = useMemo(

@@ -17,7 +17,7 @@ interface SpotCardProps {
   spot: Spot
 }
 
-export function SpotCard({ spot }: SpotCardProps) {
+export const SpotCard = React.memo(function SpotCard({ spot }: SpotCardProps) {
   const { isFavorite, toggleFavorite } = useFavorites()
   const saved = isFavorite(spot.id)
 
@@ -136,7 +136,7 @@ export function SpotCard({ spot }: SpotCardProps) {
       </View>
     </View>
   )
-}
+})
 
 const styles = StyleSheet.create({
   cardContainer: {

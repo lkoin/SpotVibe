@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Alert,
   Image,
@@ -13,7 +14,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native'
-import { LinearGradient } from 'expo-linear-gradient'
 import {
   Bell,
   Camera,
@@ -37,6 +37,9 @@ import * as ImagePicker from 'expo-image-picker'
 import { getProfile, updateProfile, uploadAvatar } from '../api/userApi'
 import { BASE_URL } from '../api/config'
 
+const PREFERENCES_KEY = '@spotvibe:preferences'
+type Preferences = { gpsBatteryMode: boolean; notifNearby: boolean; notifNewSpots: boolean }
+
 export function ProfileView() {
   const { logout, user, userToken, updateUser } = useAuth()
   const { toggleFavorite, favoriteIds } = useFavorites()
@@ -50,12 +53,38 @@ export function ProfileView() {
   const [displayName, setDisplayName] = useState('SpotVibe User')
   const [displayEmail, setDisplayEmail] = useState('')
   const [profileImageUri, setProfileImageUri] = useState<string | null>(null)
-  const [uploading, setUploading] = useState(false)
+  const mounted = useRef(true)
+
+  useEffect(() => {
+    const restorePreferences = async () => {
+      try {
+        const stored = await AsyncStorage.getItem(PREFERENCES_KEY)
+        if (!stored || !mounted.current) return
+        const preferences = JSON.parse(stored) as Partial<Preferences>
+        setGpsBatteryMode(Boolean(preferences.gpsBatteryMode))
+        setNotifNearby(preferences.notifNearby ?? true)
+        setNotifNewSpots(Boolean(preferences.notifNewSpots))
+      } catch {
+        // Keep the safe defaults if local preferences cannot be read.
+      }
+    }
+    void restorePreferences()
+    return () => { mounted.current = false }
+  }, [])
+
+  const savePreferences = useCallback((updates: Partial<Preferences>) => {
+    const next = { gpsBatteryMode, notifNearby, notifNewSpots, ...updates }
+    if ('gpsBatteryMode' in updates) setGpsBatteryMode(next.gpsBatteryMode)
+    if ('notifNearby' in updates) setNotifNearby(next.notifNearby)
+    if ('notifNewSpots' in updates) setNotifNewSpots(next.notifNewSpots)
+    void AsyncStorage.setItem(PREFERENCES_KEY, JSON.stringify(next)).catch(() => undefined)
+  }, [gpsBatteryMode, notifNearby, notifNewSpots])
 
   useEffect(() => {
     if (!userToken) return
     getProfile(userToken)
       .then((profile) => {
+        if (!mounted.current) return
         setDisplayName(profile.nickname ?? profile.username)
         setDisplayEmail(profile.email)
         if (profile.avatarUrl) {
@@ -63,10 +92,11 @@ export function ProfileView() {
         }
       })
       .catch(() => {
+        if (!mounted.current) return
         setDisplayName(user?.nickname ?? user?.username ?? 'SpotVibe User')
         setDisplayEmail(user?.email ?? '')
       })
-  }, [userToken])
+  }, [userToken, user?.avatarUrl, user?.email, user?.nickname, user?.username])
 
   const pickImage = useCallback(async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync()
@@ -81,18 +111,16 @@ export function ProfileView() {
       quality: 0.7,
     })
     if (!result.canceled && result.assets[0] && userToken) {
-      setUploading(true)
       try {
         const profile = await uploadAvatar(userToken, result.assets[0].uri)
+        if (!mounted.current) return
         setProfileImageUri(`${BASE_URL}${profile.avatarUrl}`)
         updateUser({ avatarUrl: profile.avatarUrl ?? undefined })
       } catch (e) {
         Alert.alert('Error', e instanceof Error ? e.message : 'Failed to upload avatar.')
-      } finally {
-        setUploading(false)
       }
     }
-  }, [userToken])
+  }, [updateUser, userToken])
 
   const openEditProfile = useCallback(() => {
     setEditNickname(displayName)
@@ -106,12 +134,13 @@ export function ProfileView() {
       const profile = await updateProfile(userToken, { nickname: editNickname, email: editEmail })
       setDisplayName(profile.nickname ?? profile.username)
       setDisplayEmail(profile.email)
+      updateUser({ nickname: profile.nickname ?? undefined, email: profile.email })
       setShowEditProfile(false)
       Alert.alert('Saved', 'Profile updated successfully.')
     } catch {
       Alert.alert('Error', 'Failed to update profile.')
     }
-  }, [userToken, editNickname, editEmail])
+  }, [userToken, editNickname, editEmail, updateUser])
 
   const openSystemSettings = useCallback(() => {
     Linking.openSettings()
@@ -131,7 +160,7 @@ export function ProfileView() {
           text: 'Reset',
           style: 'destructive',
           onPress: () => {
-            favoriteIds.forEach((id) => toggleFavorite(id))
+    favoriteIds.forEach((id) => toggleFavorite(id))
           },
         },
       ],
@@ -256,7 +285,7 @@ export function ProfileView() {
                     </View>
                     <TouchableOpacity
                       style={[styles.toggle, gpsBatteryMode && styles.toggleActive]}
-                      onPress={() => setGpsBatteryMode((p) => !p)}
+                      onPress={() => savePreferences({ gpsBatteryMode: !gpsBatteryMode })}
                     >
                       <View style={[styles.toggleThumb, gpsBatteryMode && styles.toggleThumbActive]} />
                     </TouchableOpacity>
@@ -277,7 +306,7 @@ export function ProfileView() {
                     </View>
                     <TouchableOpacity
                       style={[styles.toggle, notifNearby && styles.toggleActive]}
-                      onPress={() => setNotifNearby((p) => !p)}
+                      onPress={() => savePreferences({ notifNearby: !notifNearby })}
                     >
                       <View style={[styles.toggleThumb, notifNearby && styles.toggleThumbActive]} />
                     </TouchableOpacity>
@@ -290,7 +319,7 @@ export function ProfileView() {
                     </View>
                     <TouchableOpacity
                       style={[styles.toggle, notifNewSpots && styles.toggleActive]}
-                      onPress={() => setNotifNewSpots((p) => !p)}
+                      onPress={() => savePreferences({ notifNewSpots: !notifNewSpots })}
                     >
                       <View style={[styles.toggleThumb, notifNewSpots && styles.toggleThumbActive]} />
                     </TouchableOpacity>

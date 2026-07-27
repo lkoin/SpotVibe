@@ -37,12 +37,12 @@ export function DiscoverView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchSpots = useCallback(async () => {
+  const fetchSpots = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/spots`);
+      const response = await fetch(`${API_BASE_URL}/spots`, { signal });
 
       if (!response.ok) {
         throw new Error(`Unable to load spots (${response.status})`);
@@ -71,6 +71,7 @@ export function DiscoverView() {
       })
       setSpots(mapped)
     } catch (fetchError) {
+      if (fetchError instanceof Error && fetchError.name === 'AbortError') return
       setError(fetchError instanceof Error ? fetchError.message : 'Unable to load spots.');
     } finally {
       setLoading(false);
@@ -78,7 +79,9 @@ export function DiscoverView() {
   }, [latitude, longitude]);
 
   useEffect(() => {
-    fetchSpots();
+    const controller = new AbortController()
+    void fetchSpots(controller.signal)
+    return () => controller.abort()
   }, [fetchSpots]);
 
   return (
@@ -92,14 +95,17 @@ export function DiscoverView() {
       ) : error ? (
         <View style={styles.statusContainer}>
           <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={fetchSpots}>
+          <TouchableOpacity style={styles.retryButton} onPress={() => void fetchSpots()}>
             <Text style={styles.retryButtonText}>Retry</Text>
           </TouchableOpacity>
         </View>
       ) : (
         <FlatList
           data={spots}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => item.id.toString()}
+          removeClippedSubviews
+          initialNumToRender={10}
+          maxToRenderPerBatch={10}
           renderItem={({ item }) => (
             <View style={[styles.cardContainer, { height: windowHeight }]}>
               <SpotCard spot={item} />

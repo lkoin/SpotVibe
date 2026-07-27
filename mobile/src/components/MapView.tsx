@@ -10,84 +10,27 @@ import { MapSearchBar } from './MapSearchBar'
 import { SpotPreviewCard } from './SpotPreviewCard'
 
 const DARK_MAP_STYLE = [
-  { elementType: 'geometry', stylers: [{ color: '#1c1c1e' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#1c1c1e' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#8e8e93' }] },
-  {
-    featureType: 'administrative.locality',
-    elementType: 'labels.text.fill',
-    stylers: [{ color: '#aeaeb2' }],
-  },
-  {
-    featureType: 'poi',
-    elementType: 'labels.text.fill',
-    stylers: [{ color: '#8e8e93' }],
-  },
-  {
-    featureType: 'poi.park',
-    elementType: 'geometry',
-    stylers: [{ color: '#2c2c2e' }],
-  },
-  {
-    featureType: 'poi.park',
-    elementType: 'labels',
-    stylers: [{ visibility: 'simplified' }],
-  },
-  {
-    featureType: 'poi.business',
-    elementType: 'all',
-    stylers: [{ visibility: 'off' }],
-  },
-  {
-    featureType: 'poi.medical',
-    elementType: 'all',
-    stylers: [{ visibility: 'off' }],
-  },
-  {
-    featureType: 'poi.government',
-    elementType: 'all',
-    stylers: [{ visibility: 'off' }],
-  },
-  {
-    featureType: 'poi.school',
-    elementType: 'all',
-    stylers: [{ visibility: 'off' }],
-  },
-  {
-    featureType: 'transit',
-    elementType: 'all',
-    stylers: [{ visibility: 'off' }],
-  },
-  {
-    featureType: 'road',
-    elementType: 'geometry',
-    stylers: [{ color: '#3a3a3c' }],
-  },
-  {
-    featureType: 'road',
-    elementType: 'geometry.stroke',
-    stylers: [{ color: '#2c2c2e' }],
-  },
-  {
-    featureType: 'road.highway',
-    elementType: 'geometry',
-    stylers: [{ color: '#48484a' }],
-  },
-  {
-    featureType: 'road.highway',
-    elementType: 'labels',
-    stylers: [{ visibility: 'off' }],
-  },
-  {
-    featureType: 'road.arterial',
-    elementType: 'labels',
-    stylers: [{ visibility: 'off' }],
-  },
-  {
-    featureType: 'water',
-    elementType: 'geometry',
-    stylers: [{ color: '#0a0a0d' }],
-  },
+  { elementType: 'geometry', stylers: [{ color: '#121214' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#121214' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#7c7c82' }] },
+  { featureType: 'administrative.country', elementType: 'geometry.stroke', stylers: [{ color: '#2c2c2e' }] },
+  { featureType: 'administrative.province', elementType: 'geometry.stroke', stylers: [{ color: '#2c2c2e' }] },
+  { featureType: 'administrative.locality', elementType: 'labels.text.fill', stylers: [{ color: '#9a9a9e' }] },
+  { featureType: 'poi.business', elementType: 'all', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi.medical', elementType: 'all', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi.government', elementType: 'all', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi.school', elementType: 'all', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi.place_of_worship', elementType: 'all', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi.sports_complex', elementType: 'all', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi.attraction', elementType: 'all', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#1a2e1a' }] },
+  { featureType: 'poi.park', elementType: 'labels', stylers: [{ visibility: 'off' }] },
+  { featureType: 'transit', elementType: 'all', stylers: [{ visibility: 'off' }] },
+  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#2c2c2e' }] },
+  { featureType: 'road', elementType: 'labels', stylers: [{ visibility: 'off' }] },
+  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#3a3a3c' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0d1117' }] },
+  { featureType: 'landscape.natural', elementType: 'geometry', stylers: [{ color: '#18181b' }] },
 ]
 
 function computeRegion(spots: MappedSpot[]) {
@@ -112,6 +55,34 @@ function computeRegion(spots: MappedSpot[]) {
     longitudeDelta: Math.max((maxLng - minLng) * 1.5, 0.02),
   }
 }
+
+const SpotMarker = React.memo(function SpotMarker({
+  spot,
+  isSelected,
+  onPress,
+}: {
+  spot: MappedSpot
+  isSelected: boolean
+  onPress: () => void
+}) {
+  return (
+    <Marker
+      coordinate={{ latitude: spot.lat, longitude: spot.lng }}
+      onPress={onPress}
+      tracksViewChanges={false}
+    >
+      {isSelected ? (
+        <View style={styles.selectedMarker}>
+          <Image source={spot.image} style={styles.markerImage} />
+        </View>
+      ) : (
+        <View style={styles.unselectedDotOuter}>
+          <View style={styles.unselectedDotInner} />
+        </View>
+      )}
+    </Marker>
+  )
+})
 
 export function MapScreenView() {
   const { latitude, longitude, isLoading, refreshLocation } = useLocation()
@@ -141,13 +112,9 @@ export function MapScreenView() {
     const load = async () => {
       try {
         const data = await fetchSpots(latitude, longitude)
-        if (!cancelled) {
-          setSpots(data)
-        }
+        if (!cancelled) setSpots(data)
       } catch {
-        if (!cancelled) {
-          console.warn('Failed to fetch spots from API, using fallback data')
-        }
+        // Keep the local fallback spots visible when the service is unavailable.
       } finally {
         if (!cancelled) setSpotsLoading(false)
       }
@@ -156,10 +123,30 @@ export function MapScreenView() {
     return () => { cancelled = true }
   }, [])
 
+  useEffect(() => {
+    if (!selectedId || !mapRef.current) return
+    const spot = spots.find((s) => s.id === selectedId)
+    if (!spot) return
+
+    mapRef.current.animateToRegion(
+      {
+        latitude: spot.lat,
+        longitude: spot.lng,
+        latitudeDelta: 0.015,
+        longitudeDelta: 0.015,
+      },
+      400,
+    )
+  }, [selectedId])
+
   const handleRecenter = useCallback(async () => {
     pendingRecenter.current = true
     await refreshLocation()
   }, [refreshLocation])
+
+  const handleMarkerPress = useCallback((id: string) => {
+    setSelectedId((prev) => (prev === id ? prev : id))
+  }, [])
 
   if (isLoading) {
     return <View style={styles.container} />
@@ -175,28 +162,16 @@ export function MapScreenView() {
         initialRegion={initialRegion.current}
         showsUserLocation={true}
         showsMyLocationButton={false}
-        mapPadding={{ top: insets.top + 60, bottom: 120, left: 10, right: 10 }}
+        mapPadding={{ top: insets.top + 60, bottom: selectedSpot ? 230 : 120, left: 10, right: 10 }}
       >
-        {spots.map((spot) => {
-          const isSelected = spot.id === selectedId
-          return (
-            <Marker
-              key={spot.id}
-              coordinate={{ latitude: spot.lat, longitude: spot.lng }}
-              onPress={() => setSelectedId(spot.id)}
-            >
-              {isSelected ? (
-                <View style={styles.selectedMarker}>
-                  <Image source={spot.image} style={styles.markerImage} />
-                </View>
-              ) : (
-                <View style={styles.unselectedDotOuter}>
-                  <View style={styles.unselectedDotInner} />
-                </View>
-              )}
-            </Marker>
-          )
-        })}
+        {spots.map((spot) => (
+          <SpotMarker
+            key={spot.id}
+            spot={spot}
+            isSelected={spot.id === selectedId}
+            onPress={() => handleMarkerPress(spot.id)}
+          />
+        ))}
       </MapView>
 
       <MapSearchBar />
@@ -223,7 +198,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   map: {
-    ...StyleSheet.absoluteFill,
+    ...StyleSheet.absoluteFillObject,
     width: '100%',
     height: '100%',
   },
@@ -231,20 +206,15 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: 'rgba(52, 211, 153, 0.3)',
+    backgroundColor: 'rgba(52, 211, 153, 0.25)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   unselectedDotInner: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
     backgroundColor: '#34D399',
-    shadowColor: '#34D399',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.9,
-    shadowRadius: 6,
-    elevation: 4,
   },
   selectedMarker: {
     width: 52,
@@ -253,11 +223,6 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     borderColor: '#FF2E93',
     overflow: 'hidden',
-    shadowColor: '#FF2E93',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.9,
-    shadowRadius: 10,
-    elevation: 6,
     backgroundColor: '#000000',
   },
   markerImage: {

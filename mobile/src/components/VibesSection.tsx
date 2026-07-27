@@ -49,9 +49,9 @@ export function VibesSection() {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {VIBES.map((vibe, idx) => (
+        {VIBES.map((vibe) => (
           <TouchableOpacity
-            key={idx}
+            key={vibe.title}
             style={styles.vibeCard}
             activeOpacity={0.9}
           >
@@ -115,13 +115,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#18181B',
   },
   vibeImage: {
-    ...StyleSheet.absoluteFill,
+    ...StyleSheet.absoluteFillObject,
     width: '100%',
     height: '100%',
     resizeMode: 'cover',
   },
   vibeGradient: {
-    ...StyleSheet.absoluteFill,
+    ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.45)',
   },
   vibeTextContainer: {

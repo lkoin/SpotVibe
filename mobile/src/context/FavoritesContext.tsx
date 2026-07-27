@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import React, { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import React, { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 
 const FAVORITES_KEY = '@spotvibe_favorites'
 
@@ -7,27 +7,30 @@ interface FavoritesContextValue {
   favoriteIds: Set<string>
   isFavorite: (id: string) => boolean
   toggleFavorite: (id: string) => void
+  clearFavorites: () => void
 }
 
 const FavoritesContext = createContext<FavoritesContextValue | undefined>(undefined)
 
 export function FavoritesProvider({ children }: { children: ReactNode }) {
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set())
+  const mounted = useRef(true)
 
   useEffect(() => {
-    AsyncStorage.getItem(FAVORITES_KEY).then((stored) => {
-      if (stored) {
-        try {
-          setFavoriteIds(new Set(JSON.parse(stored) as string[]))
-        } catch {
-          // ignore
-        }
+    const restoreFavorites = async () => {
+      try {
+        const stored = await AsyncStorage.getItem(FAVORITES_KEY)
+        if (stored && mounted.current) setFavoriteIds(new Set(JSON.parse(stored) as string[]))
+      } catch {
+        // A corrupt or unavailable cache should not prevent the app from loading.
       }
-    })
+    }
+    void restoreFavorites()
+    return () => { mounted.current = false }
   }, [])
 
   const persist = useCallback((ids: Set<string>) => {
-    AsyncStorage.setItem(FAVORITES_KEY, JSON.stringify([...ids]))
+    void AsyncStorage.setItem(FAVORITES_KEY, JSON.stringify([...ids])).catch(() => undefined)
   }, [])
 
   const isFavorite = useCallback((id: string) => favoriteIds.has(id), [favoriteIds])
@@ -48,7 +51,15 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     [persist],
   )
 
-  const value = useMemo(() => ({ favoriteIds, isFavorite, toggleFavorite }), [favoriteIds, isFavorite, toggleFavorite])
+  const clearFavorites = useCallback(() => {
+    setFavoriteIds(new Set())
+    void AsyncStorage.removeItem(FAVORITES_KEY).catch(() => undefined)
+  }, [])
+
+  const value = useMemo(
+    () => ({ favoriteIds, isFavorite, toggleFavorite, clearFavorites }),
+    [favoriteIds, isFavorite, toggleFavorite, clearFavorites],
+  )
 
   return <FavoritesContext.Provider value={value}>{children}</FavoritesContext.Provider>
 }
