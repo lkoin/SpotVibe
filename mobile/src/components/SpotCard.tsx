@@ -1,12 +1,12 @@
 import React, { useCallback } from 'react'
 import {
+  Image,
   Linking,
   Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-  Image,
 } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { Heart, Navigation, MessageCircle, Star } from 'lucide-react-native'
@@ -41,10 +41,10 @@ export function SpotCard({ spot }: SpotCardProps) {
 
   return (
     <View style={styles.cardContainer}>
-      {/* Background Spot Image */}
       <Image
         source={{ uri: spot.imageUrl }}
         style={styles.backgroundImage}
+        resizeMode="cover"
       />
 
       {/* Dark Vignette Overlay */}
@@ -148,13 +148,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#09090B',
   },
   backgroundImage: {
-    ...StyleSheet.absoluteFill,
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover',
+    ...StyleSheet.absoluteFillObject,
   },
   gradientOverlay: {
-    ...StyleSheet.absoluteFill,
+    ...StyleSheet.absoluteFillObject,
   },
   topBadgesRow: {
     position: 'absolute',

@@ -20,6 +20,11 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiError> handleGeneral(Exception exception) {
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, exception.getMessage());
+    }
+
     private ResponseEntity<ApiError> error(HttpStatus status, String message) {
         ApiError body = new ApiError(Instant.now(), status.value(), status.getReasonPhrase(), message, Map.of());
         return ResponseEntity.status(status).body(body);

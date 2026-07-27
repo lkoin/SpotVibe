@@ -15,6 +15,9 @@ env/
 .env
 .env.local
 
+# Uploaded user files
+api/uploads/
+
 # IDEs & OS
 .DS_Store
 .idea/

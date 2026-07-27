@@ -1,14 +1,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import React, { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react'
+import { API_BASE_URL } from '../api/config'
 
-const API_BASE_URL = 'http://192.168.0.224:8080/api/auth'
+const AUTH_URL = `${API_BASE_URL}/auth`
 const TOKEN_KEY = '@spotvibe:user-token'
 const USER_KEY = '@spotvibe:user'
 
 export interface AuthUser {
   id: number
   username: string
+  nickname?: string
   email: string
+  avatarUrl?: string
 }
 
 interface RegisterData {
@@ -26,13 +29,16 @@ interface AuthContextValue {
   login: (emailOrUsername: string, password: string) => Promise<void>
   register: (data: RegisterData) => Promise<void>
   logout: () => Promise<void>
+  updateUser: (updates: Partial<AuthUser>) => void
 }
 
 interface AuthApiResponse {
   token: string
   userId: number
   username: string
+  nickname?: string
   email: string
+  avatarUrl?: string
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
@@ -66,7 +72,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const authenticatedUser: AuthUser = {
       id: response.userId,
       username: response.username,
+      nickname: response.nickname,
       email: response.email,
+      avatarUrl: response.avatarUrl,
     }
 
     await Promise.all([
@@ -78,7 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const request = async (path: 'login' | 'register', body: object) => {
-    const response = await fetch(`${API_BASE_URL}/${path}`, {
+    const response = await fetch(`${AUTH_URL}/${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -102,6 +110,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await persistSession(response)
   }
 
+  const updateUser = (updates: Partial<AuthUser>) => {
+    setUser((prev) => {
+      if (!prev) return prev
+      const updated = { ...prev, ...updates }
+      AsyncStorage.setItem(USER_KEY, JSON.stringify(updated)).catch(() => undefined)
+      return updated
+    })
+  }
+
   const logout = async () => {
     const token = userToken
     await Promise.all([
@@ -112,7 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUserToken(null)
 
     if (token) {
-      fetch(`${API_BASE_URL}/logout`, {
+      fetch(`${AUTH_URL}/logout`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       }).catch(() => undefined)
@@ -120,8 +137,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const value = useMemo(
-    () => ({ user, isLoading, userToken, login, register, logout }),
-    [user, isLoading, userToken],
+    () => ({ user, isLoading, userToken, login, register, logout, updateUser }),
+    [user, isLoading, userToken, updateUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

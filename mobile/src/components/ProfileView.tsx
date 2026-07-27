@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import {
   Alert,
   Image,
@@ -34,20 +34,39 @@ import {
 import { useAuth } from '../context/authContext'
 import { useFavorites } from '../context/FavoritesContext'
 import * as ImagePicker from 'expo-image-picker'
+import { getProfile, updateProfile, uploadAvatar } from '../api/userApi'
+import { BASE_URL } from '../api/config'
 
 export function ProfileView() {
-  const { logout, user } = useAuth()
+  const { logout, user, userToken, updateUser } = useAuth()
   const { toggleFavorite, favoriteIds } = useFavorites()
   const [showAppPrefs, setShowAppPrefs] = useState(false)
   const [gpsBatteryMode, setGpsBatteryMode] = useState(false)
   const [notifNearby, setNotifNearby] = useState(true)
   const [notifNewSpots, setNotifNewSpots] = useState(false)
   const [showEditProfile, setShowEditProfile] = useState(false)
-  const [editNickname, setEditNickname] = useState(user?.username ?? '')
-  const [editEmail, setEditEmail] = useState(user?.email ?? '')
-  const [displayName, setDisplayName] = useState(user?.username ?? 'SpotVibe User')
-  const [displayEmail, setDisplayEmail] = useState(user?.email ?? '')
+  const [editNickname, setEditNickname] = useState('')
+  const [editEmail, setEditEmail] = useState('')
+  const [displayName, setDisplayName] = useState('SpotVibe User')
+  const [displayEmail, setDisplayEmail] = useState('')
   const [profileImageUri, setProfileImageUri] = useState<string | null>(null)
+  const [uploading, setUploading] = useState(false)
+
+  useEffect(() => {
+    if (!userToken) return
+    getProfile(userToken)
+      .then((profile) => {
+        setDisplayName(profile.nickname ?? profile.username)
+        setDisplayEmail(profile.email)
+        if (profile.avatarUrl) {
+          setProfileImageUri(`${BASE_URL}${profile.avatarUrl}`)
+        }
+      })
+      .catch(() => {
+        setDisplayName(user?.nickname ?? user?.username ?? 'SpotVibe User')
+        setDisplayEmail(user?.email ?? '')
+      })
+  }, [userToken])
 
   const pickImage = useCallback(async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync()
@@ -61,10 +80,19 @@ export function ProfileView() {
       aspect: [1, 1],
       quality: 0.7,
     })
-    if (!result.canceled && result.assets[0]) {
-      setProfileImageUri(result.assets[0].uri)
+    if (!result.canceled && result.assets[0] && userToken) {
+      setUploading(true)
+      try {
+        const profile = await uploadAvatar(userToken, result.assets[0].uri)
+        setProfileImageUri(`${BASE_URL}${profile.avatarUrl}`)
+        updateUser({ avatarUrl: profile.avatarUrl ?? undefined })
+      } catch (e) {
+        Alert.alert('Error', e instanceof Error ? e.message : 'Failed to upload avatar.')
+      } finally {
+        setUploading(false)
+      }
     }
-  }, [])
+  }, [userToken])
 
   const openEditProfile = useCallback(() => {
     setEditNickname(displayName)
@@ -72,12 +100,18 @@ export function ProfileView() {
     setShowEditProfile(true)
   }, [displayName, displayEmail])
 
-  const saveProfile = useCallback(() => {
-    setDisplayName(editNickname)
-    setDisplayEmail(editEmail)
-    setShowEditProfile(false)
-    Alert.alert('Saved', 'Profile updated successfully.')
-  }, [editNickname, editEmail])
+  const saveProfile = useCallback(async () => {
+    if (!userToken) return
+    try {
+      const profile = await updateProfile(userToken, { nickname: editNickname, email: editEmail })
+      setDisplayName(profile.nickname ?? profile.username)
+      setDisplayEmail(profile.email)
+      setShowEditProfile(false)
+      Alert.alert('Saved', 'Profile updated successfully.')
+    } catch {
+      Alert.alert('Error', 'Failed to update profile.')
+    }
+  }, [userToken, editNickname, editEmail])
 
   const openSystemSettings = useCallback(() => {
     Linking.openSettings()

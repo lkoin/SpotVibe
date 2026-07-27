@@ -34,6 +34,12 @@ public class User {
     @Column(nullable = false)
     private LocalDateTime consentedAt;
 
+    @Column(length = 50)
+    private String nickname;
+
+    @Column(length = 500)
+    private String avatarUrl;
+
     protected User() {
     }
 
@@ -47,10 +53,19 @@ public class User {
         this.consentedAt = consentedAt;
     }
 
+    public void updateProfile(String nickname, String email) {
+        this.nickname = nickname;
+        this.email = email;
+    }
+
+    public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
+
     public Long getId() { return id; }
     public String getUsername() { return username; }
+    public String getNickname() { return nickname; }
     public String getEmail() { return email; }
     public String getPassword() { return password; }
+    public String getAvatarUrl() { return avatarUrl; }
     public Boolean getTosAccepted() { return tosAccepted; }
     public Boolean getPrivacyAccepted() { return privacyAccepted; }
     public LocalDateTime getConsentedAt() { return consentedAt; }

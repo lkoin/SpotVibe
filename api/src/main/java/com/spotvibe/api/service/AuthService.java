@@ -68,12 +68,24 @@ public class AuthService {
         }
     }
 
+    public Long authenticate(String token) {
+        if (!hasText(token)) {
+            throw new IllegalArgumentException("Authentication required.");
+        }
+        Long userId = sessions.get(token.trim());
+        if (userId == null) {
+            throw new IllegalArgumentException("Invalid or expired token.");
+        }
+        return userId;
+    }
+
     private AuthResponse responseFor(User user) {
         byte[] tokenBytes = new byte[32];
         secureRandom.nextBytes(tokenBytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
         sessions.put(token, user.getId());
-        return new AuthResponse(token, user.getId(), user.getUsername(), user.getEmail());
+        return new AuthResponse(token, user.getId(), user.getUsername(),
+                user.getNickname(), user.getEmail(), user.getAvatarUrl());
     }
 
     private void validateRegistration(RegisterRequest request) {

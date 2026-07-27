@@ -2,13 +2,43 @@ import React, { useEffect, useState } from 'react'
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { MapPin, ChevronDown } from 'lucide-react-native'
 import * as Location from 'expo-location'
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useAuth } from '../context/authContext'
 import { useLocation } from '../context/locationContext'
+import { getProfile } from '../api/userApi'
+import { BASE_URL } from '../api/config'
+
+const CITY_KEY = '@spotvibe:city-name'
 
 export function TopBar() {
-  const [cityName, setCityName] = useState('Warszawa')
-  const { userToken } = useAuth()
+  const [cityName, setCityName] = useState<string | null>(null)
+  const [avatarUri, setAvatarUri] = useState<string | null>(null)
+  const { userToken, user } = useAuth()
   const { latitude, longitude } = useLocation()
+
+  useEffect(() => {
+    if (!userToken) {
+      setAvatarUri(null)
+      return
+    }
+    getProfile(userToken)
+      .then((profile) => {
+        if (profile.avatarUrl) {
+          setAvatarUri(`${BASE_URL}${profile.avatarUrl}`)
+        }
+      })
+      .catch(() => {
+        if (user?.avatarUrl) {
+          setAvatarUri(`${BASE_URL}${user.avatarUrl}`)
+        }
+      })
+  }, [userToken, user?.avatarUrl])
+
+  useEffect(() => {
+    AsyncStorage.getItem(CITY_KEY).then((cached) => {
+      if (cached) setCityName(cached)
+    })
+  }, [])
 
   useEffect(() => {
     async function getUserCity() {
@@ -21,9 +51,12 @@ export function TopBar() {
         })
         const detectedCity = place[0]?.city || place[0]?.subregion || place[0]?.district
 
-        if (detectedCity) setCityName(detectedCity)
+        if (detectedCity) {
+          setCityName(detectedCity)
+          AsyncStorage.setItem(CITY_KEY, detectedCity)
+        }
       } catch {
-        // Keep the default city when location access is unavailable.
+        // Location unavailable.
       }
     }
 
@@ -37,7 +70,7 @@ export function TopBar() {
 
         <TouchableOpacity style={styles.locationButton} activeOpacity={0.8}>
           <MapPin size={14} color="#FF2E93" />
-          <Text style={styles.locationText}>{cityName}</Text>
+          <Text style={styles.locationText}>{cityName ?? '...'}</Text>
           <ChevronDown size={14} color="rgba(255, 255, 255, 0.5)" />
         </TouchableOpacity>
 
@@ -45,7 +78,7 @@ export function TopBar() {
           style={[styles.avatarButton, userToken && styles.avatarButtonActive]}
           activeOpacity={0.8}
         >
-          <Image source={require('../../assets/images/avatar.png')} style={styles.avatarImage} />
+          <Image source={avatarUri ? { uri: avatarUri } : require('../../assets/images/avatar.png')} style={styles.avatarImage} />
           {userToken && <View style={styles.onlineIndicator} />}
         </TouchableOpacity>
       </View>

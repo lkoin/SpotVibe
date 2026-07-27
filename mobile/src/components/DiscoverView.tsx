@@ -16,6 +16,7 @@ import { useLocation } from '../context/locationContext';
 import { API_BASE_URL } from '../api/config';
 import { computeDistance, formatDistance } from '../api/spotsApi';
 
+
 interface SpotResponse {
   id: number;
   name: string;
@@ -48,28 +49,27 @@ export function DiscoverView() {
       }
 
       const data: SpotResponse[] = await response.json();
-      setSpots(
-        data.map((spot) => {
-          let distance: string | undefined
-          if (latitude != null && longitude != null) {
-            const km = computeDistance(latitude, longitude, spot.latitude, spot.longitude)
-            distance = formatDistance(km)
-          }
-          return {
-            id: String(spot.id),
-            name: spot.name,
-            category: spot.category,
-            description: spot.description,
-            imageUrl: spot.imageUrl,
-            rating: spot.rating ?? 0,
-            reviewsCount: 0,
-            isSecret: false,
-            lat: spot.latitude,
-            lng: spot.longitude,
-            distance,
-          }
-        }),
-      );
+      const mapped = data.map((spot) => {
+        let distance: string | undefined
+        if (latitude != null && longitude != null) {
+          const km = computeDistance(latitude, longitude, spot.latitude, spot.longitude)
+          distance = formatDistance(km)
+        }
+        return {
+          id: String(spot.id),
+          name: spot.name,
+          category: spot.category,
+          description: spot.description,
+          imageUrl: spot.imageUrl,
+          rating: spot.rating ?? 0,
+          reviewsCount: 0,
+          isSecret: false,
+          lat: spot.latitude,
+          lng: spot.longitude,
+          distance,
+        }
+      })
+      setSpots(mapped)
     } catch (fetchError) {
       setError(fetchError instanceof Error ? fetchError.message : 'Unable to load spots.');
     } finally {
