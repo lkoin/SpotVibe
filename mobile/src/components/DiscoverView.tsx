@@ -15,6 +15,7 @@ import { Spot } from '../data/mockSpots';
 import { useLocation } from '../context/locationContext';
 import { API_BASE_URL } from '../api/config';
 import { computeDistance, formatDistance } from '../api/spotsApi';
+import { useSpotFilters } from '../context/spotFiltersContext';
 
 
 interface SpotResponse {
@@ -28,11 +29,13 @@ interface SpotResponse {
   longitude: number;
   imageUrl: string;
   rating: number;
+  reviewsCount: number;
 }
 
-export function DiscoverView() {
+export function DiscoverView({ onOpenProfile }: { onOpenProfile: () => void }) {
   const { height: windowHeight } = useWindowDimensions();
   const { latitude, longitude } = useLocation();
+  const { query, category } = useSpotFilters();
   const [spots, setSpots] = useState<Spot[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +65,7 @@ export function DiscoverView() {
           description: spot.description,
           imageUrl: spot.imageUrl,
           rating: spot.rating ?? 0,
-          reviewsCount: 0,
+          reviewsCount: spot.reviewsCount ?? 0,
           isSecret: false,
           lat: spot.latitude,
           lng: spot.longitude,
@@ -84,9 +87,15 @@ export function DiscoverView() {
     return () => controller.abort()
   }, [fetchSpots]);
 
+  const filteredSpots = spots.filter((spot) => {
+    const normalizedQuery = query.trim().toLocaleLowerCase()
+    const matchesQuery = !normalizedQuery || [spot.name, spot.category, spot.description].some((value) => value.toLocaleLowerCase().includes(normalizedQuery))
+    return matchesQuery && (!category || spot.category === category)
+  })
+
   return (
     <View style={styles.container}>
-      <TopBar />
+      <TopBar onOpenProfile={onOpenProfile} />
 
       {loading ? (
         <View style={styles.statusContainer}>
@@ -101,7 +110,7 @@ export function DiscoverView() {
         </View>
       ) : (
         <FlatList
-          data={spots}
+          data={filteredSpots}
           keyExtractor={(item) => item.id.toString()}
           removeClippedSubviews
           initialNumToRender={10}
@@ -117,6 +126,7 @@ export function DiscoverView() {
           snapToAlignment="start"
           decelerationRate="fast"
           disableIntervalMomentum
+          ListEmptyComponent={<View style={styles.statusContainer}><Text style={styles.errorText}>Brak miejsc pasujących do wybranych filtrów.</Text></View>}
         />
       )}
 

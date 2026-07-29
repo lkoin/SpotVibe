@@ -10,11 +10,11 @@ import { BASE_URL } from '../api/config'
 
 const CITY_KEY = '@spotvibe:city-name'
 
-export const TopBar = React.memo(function TopBar() {
+export const TopBar = React.memo(function TopBar({ onOpenProfile }: { onOpenProfile: () => void }) {
   const [cityName, setCityName] = useState<string | null>(null)
   const [avatarUri, setAvatarUri] = useState<string | null>(null)
   const { userToken, user } = useAuth()
-  const { latitude, longitude } = useLocation()
+  const { latitude, longitude, refreshLocation } = useLocation()
   const mounted = useRef(true)
 
   useEffect(() => () => { mounted.current = false }, [])
@@ -73,7 +73,7 @@ export const TopBar = React.memo(function TopBar() {
       <View style={styles.innerBar}>
         <Text style={styles.brandText}>SPOTVIBE</Text>
 
-        <TouchableOpacity style={styles.locationButton} activeOpacity={0.8}>
+        <TouchableOpacity style={styles.locationButton} activeOpacity={0.8} onPress={() => void refreshLocation()} accessibilityLabel="Odśwież lokalizację">
           <MapPin size={14} color="#FF2E93" />
           <Text style={styles.locationText}>{cityName ?? '...'}</Text>
           <ChevronDown size={14} color="rgba(255, 255, 255, 0.5)" />
@@ -82,6 +82,8 @@ export const TopBar = React.memo(function TopBar() {
         <TouchableOpacity
           style={[styles.avatarButton, userToken && styles.avatarButtonActive]}
           activeOpacity={0.8}
+          onPress={onOpenProfile}
+          accessibilityLabel="Otwórz profil"
         >
           <Image source={avatarUri ? { uri: avatarUri } : require('../../assets/images/avatar.png')} style={styles.avatarImage} />
           {userToken && <View style={styles.onlineIndicator} />}

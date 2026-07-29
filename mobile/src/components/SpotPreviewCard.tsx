@@ -3,7 +3,7 @@ import { Image, Linking, Platform, StyleSheet, Text, TouchableOpacity, View } fr
 import { LinearGradient } from 'expo-linear-gradient'
 import { Heart, Navigation, Star } from 'lucide-react-native'
 import type { Spot } from '../lib/spots'
-import { useFavorites } from '../context/FavoritesContext'
+import { useFavorites } from '../context/favoritesContext'
 
 export const SpotPreviewCard = React.memo(function SpotPreviewCard({ spot }: { spot: Spot }) {
   const { isFavorite, toggleFavorite } = useFavorites()

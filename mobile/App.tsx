@@ -8,7 +8,8 @@ import { ProfileView } from './src/components/ProfileView'
 import { BottomNavbar, TabType } from './src/components/BottomNavbar'
 import { AuthProvider, useAuth } from './src/context/authContext'
 import { LocationProvider } from './src/context/locationContext'
-import { FavoritesProvider } from './src/context/FavoritesContext'
+import { FavoritesProvider } from './src/context/favoritesContext'
+import { SpotFiltersProvider } from './src/context/spotFiltersContext'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { LoginScreen } from './src/screens/LoginScreen'
 import { RegisterScreen } from './src/screens/RegisterScreen'
@@ -19,7 +20,9 @@ export default function App() {
       <AuthProvider>
         <LocationProvider>
           <FavoritesProvider>
-            <AppContent />
+            <SpotFiltersProvider>
+              <AppContent />
+            </SpotFiltersProvider>
           </FavoritesProvider>
         </LocationProvider>
       </AuthProvider>
@@ -60,7 +63,7 @@ function AppContent() {
 
       {/* Screen Views */}
       <View style={styles.content}>
-        {activeTab === 'discover' && <DiscoverView />}
+        {activeTab === 'discover' && <DiscoverView onOpenProfile={() => setActiveTab('profile')} />}
         {activeTab === 'map' && <MapScreenView />}
         {activeTab === 'saved' && <SavedView />}
         {activeTab === 'profile' && <ProfileView />}

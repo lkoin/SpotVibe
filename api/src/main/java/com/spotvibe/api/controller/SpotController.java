@@ -2,6 +2,10 @@ package com.spotvibe.api.controller;
 
 import com.spotvibe.api.dto.SpotRequest;
 import com.spotvibe.api.dto.SpotResponse;
+import com.spotvibe.api.dto.ReviewRequest;
+import com.spotvibe.api.dto.ReviewResponse;
+import com.spotvibe.api.service.AuthService;
+import com.spotvibe.api.service.ReviewService;
 import com.spotvibe.api.service.SpotService;
 import java.net.URI;
 import java.util.List;
@@ -14,6 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -22,9 +27,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class SpotController {
 
     private final SpotService spotService;
+    private final ReviewService reviewService;
+    private final AuthService authService;
 
-    public SpotController(SpotService spotService) {
+    public SpotController(SpotService spotService, ReviewService reviewService, AuthService authService) {
         this.spotService = spotService;
+        this.reviewService = reviewService;
+        this.authService = authService;
     }
 
     @GetMapping
@@ -36,6 +45,11 @@ public class SpotController {
     @GetMapping("/{id}")
     public SpotResponse getSpot(@PathVariable Long id) {
         return spotService.findById(id);
+    }
+
+    @PostMapping("/{id}/reviews")
+    public ReviewResponse rateSpot(@PathVariable Long id, @RequestHeader("Authorization") String authorization, @RequestBody ReviewRequest request) {
+        return reviewService.upsert(authService.authenticate(extractBearerToken(authorization)), id, request);
     }
 
     @PostMapping
@@ -54,4 +68,6 @@ public class SpotController {
         spotService.delete(id);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
+
+    private String extractBearerToken(String authorization) { return authorization != null && authorization.startsWith("Bearer ") ? authorization.substring(7) : authorization; }
 }

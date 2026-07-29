@@ -5,6 +5,7 @@ import com.spotvibe.api.dto.SpotResponse;
 import com.spotvibe.api.exception.ResourceNotFoundException;
 import com.spotvibe.api.model.Spot;
 import com.spotvibe.api.repository.SpotRepository;
+import com.spotvibe.api.repository.ReviewRepository;
 import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
@@ -16,9 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class SpotService {
 
     private final SpotRepository spotRepository;
+    private final ReviewRepository reviewRepository;
 
-    public SpotService(SpotRepository spotRepository) {
+    public SpotService(SpotRepository spotRepository, ReviewRepository reviewRepository) {
         this.spotRepository = spotRepository;
+        this.reviewRepository = reviewRepository;
     }
 
     public List<SpotResponse> findAll(String city, String category) {
@@ -98,8 +101,10 @@ public class SpotService {
     }
 
     private SpotResponse toResponse(Spot spot) {
+        Double averageRating = reviewRepository.findAverageRatingBySpotId(spot.getId());
         return new SpotResponse(spot.getId(), spot.getName(), spot.getDescription(), spot.getCategory(),
                 spot.getAddress(), spot.getCity(), spot.getLatitude(), spot.getLongitude(), spot.getImageUrl(),
-                spot.getRating(), spot.getCreatedAt(), spot.getUpdatedAt());
+                averageRating == null ? 0 : averageRating,
+                reviewRepository.countBySpotId(spot.getId()), spot.getCreatedAt(), spot.getUpdatedAt());
     }
 }

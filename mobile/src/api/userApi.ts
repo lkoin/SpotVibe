@@ -6,6 +6,7 @@ export interface UserProfile {
   nickname: string | null
   email: string
   avatarUrl: string | null
+  reviewsCount: number
 }
 
 export async function getProfile(token: string): Promise<UserProfile> {

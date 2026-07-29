@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, StyleSheet, TouchableOpacity, Image, ActivityIndicator } from 'react-native'
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps'
 import { Locate } from 'lucide-react-native'
@@ -8,6 +8,7 @@ import { useLocation } from '../context/locationContext'
 import { fetchSpots, type MappedSpot } from '../api/spotsApi'
 import { MapSearchBar } from './MapSearchBar'
 import { SpotPreviewCard } from './SpotPreviewCard'
+import { useSpotFilters } from '../context/spotFiltersContext'
 
 const DARK_MAP_STYLE = [
   { elementType: 'geometry', stylers: [{ color: '#121214' }] },
@@ -86,13 +87,15 @@ const SpotMarker = React.memo(function SpotMarker({
 
 export function MapScreenView() {
   const { latitude, longitude, isLoading, refreshLocation } = useLocation()
+  const { category } = useSpotFilters()
   const insets = useSafeAreaInsets()
   const mapRef = useRef<MapView>(null)
   const pendingRecenter = useRef(false)
   const [spots, setSpots] = useState<MappedSpot[]>(FALLBACK_SPOTS)
   const [spotsLoading, setSpotsLoading] = useState(true)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const selectedSpot = selectedId ? spots.find((s) => s.id === selectedId) ?? null : null
+  const filteredSpots = useMemo(() => spots.filter((spot) => !category || spot.category === category), [category, spots])
+  const selectedSpot = selectedId ? filteredSpots.find((s) => s.id === selectedId) ?? null : null
 
   const initialRegion = useRef(
     latitude && longitude
@@ -125,7 +128,7 @@ export function MapScreenView() {
 
   useEffect(() => {
     if (!selectedId || !mapRef.current) return
-    const spot = spots.find((s) => s.id === selectedId)
+    const spot = filteredSpots.find((s) => s.id === selectedId)
     if (!spot) return
 
     mapRef.current.animateToRegion(
@@ -137,7 +140,7 @@ export function MapScreenView() {
       },
       400,
     )
-  }, [selectedId])
+  }, [filteredSpots, selectedId])
 
   const handleRecenter = useCallback(async () => {
     pendingRecenter.current = true
@@ -164,7 +167,7 @@ export function MapScreenView() {
         showsMyLocationButton={false}
         mapPadding={{ top: insets.top + 60, bottom: selectedSpot ? 230 : 120, left: 10, right: 10 }}
       >
-        {spots.map((spot) => (
+        {filteredSpots.map((spot) => (
           <SpotMarker
             key={spot.id}
             spot={spot}
@@ -174,7 +177,7 @@ export function MapScreenView() {
         ))}
       </MapView>
 
-      <MapSearchBar />
+      <MapSearchBar spots={filteredSpots} onSpotPress={handleMarkerPress} />
 
       {spotsLoading && (
         <View style={styles.loadingOverlay}>

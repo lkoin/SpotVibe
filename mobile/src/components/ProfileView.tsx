@@ -32,10 +32,12 @@ import {
   X,
 } from 'lucide-react-native'
 import { useAuth } from '../context/authContext'
-import { useFavorites } from '../context/FavoritesContext'
+import { useFavorites } from '../context/favoritesContext'
 import * as ImagePicker from 'expo-image-picker'
 import { getProfile, updateProfile, uploadAvatar } from '../api/userApi'
 import { BASE_URL } from '../api/config'
+import { getLocalReviews, type LocalReview } from '../lib/reviewHistory'
+import { useSpotFilters } from '../context/spotFiltersContext'
 
 const PREFERENCES_KEY = '@spotvibe:preferences'
 type Preferences = { gpsBatteryMode: boolean; notifNearby: boolean; notifNewSpots: boolean }
@@ -43,6 +45,7 @@ type Preferences = { gpsBatteryMode: boolean; notifNearby: boolean; notifNewSpot
 export function ProfileView() {
   const { logout, user, userToken, updateUser } = useAuth()
   const { toggleFavorite, favoriteIds } = useFavorites()
+  const { clearFilters } = useSpotFilters()
   const [showAppPrefs, setShowAppPrefs] = useState(false)
   const [gpsBatteryMode, setGpsBatteryMode] = useState(false)
   const [notifNearby, setNotifNearby] = useState(true)
@@ -53,6 +56,9 @@ export function ProfileView() {
   const [displayName, setDisplayName] = useState('SpotVibe User')
   const [displayEmail, setDisplayEmail] = useState('')
   const [profileImageUri, setProfileImageUri] = useState<string | null>(null)
+  const [reviewsCount, setReviewsCount] = useState(0)
+  const [showReviews, setShowReviews] = useState(false)
+  const [localReviews, setLocalReviews] = useState<LocalReview[]>([])
   const mounted = useRef(true)
 
   useEffect(() => {
@@ -87,6 +93,7 @@ export function ProfileView() {
         if (!mounted.current) return
         setDisplayName(profile.nickname ?? profile.username)
         setDisplayEmail(profile.email)
+        setReviewsCount(profile.reviewsCount)
         if (profile.avatarUrl) {
           setProfileImageUri(`${BASE_URL}${profile.avatarUrl}`)
         }
@@ -128,6 +135,15 @@ export function ProfileView() {
     setShowEditProfile(true)
   }, [displayName, displayEmail])
 
+  const openReviews = useCallback(() => {
+    void getLocalReviews().then((reviews) => {
+      if (mounted.current) {
+        setLocalReviews(reviews)
+        setShowReviews(true)
+      }
+    })
+  }, [])
+
   const saveProfile = useCallback(async () => {
     if (!userToken) return
     try {
@@ -147,8 +163,15 @@ export function ProfileView() {
   }, [])
 
   const clearCache = useCallback(() => {
-    Alert.alert('Cache cleared', 'Temporary data has been removed.')
-  }, [])
+    void AsyncStorage.multiRemove([
+      '@spotvibe:city-name',
+      '@spotvibe:user-location',
+      '@spotvibe:spot-filters',
+    ]).then(() => {
+      clearFilters()
+      Alert.alert('Pamięć podręczna wyczyszczona', 'Usunięto zapisaną lokalizację, nazwę miasta i filtry. Twoje konto oraz ulubione miejsca pozostały bez zmian.')
+    }).catch(() => Alert.alert('Nie udało się wyczyścić pamięci podręcznej', 'Spróbuj ponownie.'))
+  }, [clearFilters])
 
   const resetFavorites = useCallback(() => {
     Alert.alert(
@@ -194,14 +217,14 @@ export function ProfileView() {
         {/* Stats Row */}
         <View style={styles.statsRow}>
           <View style={styles.statItem}>
-            <Text style={styles.statNumber}>14</Text>
+            <Text style={styles.statNumber}>{favoriteIds.size}</Text>
             <Text style={styles.statLabel}>Saved</Text>
           </View>
 
           <View style={styles.statDivider} />
 
           <View style={styles.statItem}>
-            <Text style={styles.statNumber}>28</Text>
+            <Text style={styles.statNumber}>{reviewsCount}</Text>
             <Text style={styles.statLabel}>Reviews</Text>
           </View>
         </View>
@@ -229,7 +252,7 @@ export function ProfileView() {
               <ChevronRight size={16} color="rgba(255,255,255,0.4)" />
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.menuItem} activeOpacity={0.7}>
+            <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={openReviews}>
               <View style={styles.menuIconBox}>
                 <MessageCircle size={18} color="#7C3AED" />
               </View>
@@ -432,6 +455,22 @@ export function ProfileView() {
             </View>
           </View>
         </KeyboardAvoidingView>
+      </Modal>
+
+      <Modal visible={showReviews} animationType="slide" transparent onRequestClose={() => setShowReviews(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Twoje oceny</Text>
+              <TouchableOpacity onPress={() => setShowReviews(false)}><X size={22} color="rgba(255,255,255,0.6)" /></TouchableOpacity>
+            </View>
+            {localReviews.length ? localReviews.map((review) => <View key={review.spotId} style={styles.reviewHistoryItem}>
+              <Text style={styles.reviewHistoryName}>{review.spotName}</Text>
+              <Text style={styles.reviewHistoryRating}>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</Text>
+              {review.comment ? <Text style={styles.reviewHistoryComment}>{review.comment}</Text> : null}
+            </View>) : <Text style={styles.emptyReviewsText}>Nie masz jeszcze lokalnie zapisanych ocen.</Text>}
+          </View>
+        </View>
       </Modal>
     </View>
   )
@@ -778,4 +817,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '800',
   },
+  reviewHistoryItem: { borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.07)', padding: 14, gap: 5 },
+  reviewHistoryName: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
+  reviewHistoryRating: { color: '#D4FF00', fontSize: 16, letterSpacing: 2 },
+  reviewHistoryComment: { color: 'rgba(255,255,255,0.62)', fontSize: 13, lineHeight: 18 },
+  emptyReviewsText: { color: 'rgba(255,255,255,0.6)', fontSize: 14, lineHeight: 20, textAlign: 'center', paddingVertical: 24 },
 })

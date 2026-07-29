@@ -4,6 +4,7 @@ import com.spotvibe.api.dto.UserProfileResponse;
 import com.spotvibe.api.dto.UserUpdateRequest;
 import com.spotvibe.api.model.User;
 import com.spotvibe.api.repository.UserRepository;
+import com.spotvibe.api.repository.ReviewRepository;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -22,11 +23,13 @@ public class UserService {
 
     private static final Logger log = LoggerFactory.getLogger(UserService.class);
     private final UserRepository userRepository;
+    private final ReviewRepository reviewRepository;
     private final Path uploadDir;
 
     public UserService(UserRepository userRepository,
-                       @Value("${app.upload-dir:uploads/avatars}") String uploadDir) {
+                       ReviewRepository reviewRepository, @Value("${app.upload-dir:uploads/avatars}") String uploadDir) {
         this.userRepository = userRepository;
+        this.reviewRepository = reviewRepository;
         this.uploadDir = Paths.get(uploadDir).toAbsolutePath().normalize();
     }
 
@@ -87,6 +90,6 @@ public class UserService {
                 user.getUsername(),
                 user.getNickname(),
                 user.getEmail(),
-                user.getAvatarUrl());
+                user.getAvatarUrl(), reviewRepository.countByUserId(user.getId()));
     }
 }

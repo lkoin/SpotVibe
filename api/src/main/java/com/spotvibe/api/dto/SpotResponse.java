@@ -14,6 +14,7 @@ public record SpotResponse(
         BigDecimal longitude,
         String imageUrl,
         double rating,
+        long reviewsCount,
         Instant createdAt,
         Instant updatedAt) {
 }

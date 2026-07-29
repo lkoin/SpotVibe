@@ -1,17 +1,23 @@
-import React, { useCallback } from 'react'
+import React, { useCallback, useState } from 'react'
 import {
+  Alert,
   Image,
   Linking,
+  Modal,
   Platform,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
-import { Heart, Navigation, MessageCircle, Star } from 'lucide-react-native'
+import { Heart, Navigation, Star } from 'lucide-react-native'
 import { Spot } from '../data/mockSpots'
-import { useFavorites } from '../context/FavoritesContext'
+import { useFavorites } from '../context/favoritesContext'
+import { useAuth } from '../context/authContext'
+import { submitReview } from '../api/reviewsApi'
+import { saveLocalReview } from '../lib/reviewHistory'
 
 interface SpotCardProps {
   spot: Spot
@@ -19,7 +25,14 @@ interface SpotCardProps {
 
 export const SpotCard = React.memo(function SpotCard({ spot }: SpotCardProps) {
   const { isFavorite, toggleFavorite } = useFavorites()
+  const { userToken } = useAuth()
   const saved = isFavorite(spot.id)
+  const [reviewVisible, setReviewVisible] = useState(false)
+  const [selectedRating, setSelectedRating] = useState(0)
+  const [comment, setComment] = useState('')
+  const [submittingReview, setSubmittingReview] = useState(false)
+  const [displayRating, setDisplayRating] = useState(spot.rating)
+  const [displayReviewsCount, setDisplayReviewsCount] = useState(spot.reviewsCount)
 
   const handleNavigate = useCallback(async () => {
     const lat = spot.lat
@@ -38,6 +51,25 @@ export const SpotCard = React.memo(function SpotCard({ spot }: SpotCardProps) {
       await Linking.openURL(canOpen ? googleNav : googleMapsWeb)
     }
   }, [spot.lat, spot.lng])
+
+  const saveReview = useCallback(async () => {
+    if (!userToken || selectedRating === 0) return
+    setSubmittingReview(true)
+    try {
+      const result = await submitReview(userToken, spot.id, selectedRating, comment)
+      setDisplayRating(result.averageRating)
+      setDisplayReviewsCount(result.reviewsCount)
+      await saveLocalReview({ spotId: spot.id, spotName: spot.name, rating: selectedRating, comment: comment.trim(), updatedAt: new Date().toISOString() })
+      setReviewVisible(false)
+      setComment('')
+      setSelectedRating(0)
+    } catch (error) {
+      // The dialog remains visible so the user can retry without losing their opinion.
+      Alert.alert('Nie udało się zapisać', error instanceof Error ? error.message : 'Spróbuj ponownie później.')
+    } finally {
+      setSubmittingReview(false)
+    }
+  }, [comment, selectedRating, spot.id, userToken])
 
   return (
     <View style={styles.cardContainer}>
@@ -71,11 +103,12 @@ export const SpotCard = React.memo(function SpotCard({ spot }: SpotCardProps) {
         <View style={styles.infoRow}>
           <View style={styles.ratingPill}>
             <Star size={14} color="#D4FF00" fill="#D4FF00" />
-          <Text style={styles.ratingText}>{spot.rating}</Text>
+          <Text style={styles.ratingText}>{displayReviewsCount ? displayRating.toFixed(1) : '—'}</Text>
         </View>
           <Text style={styles.vibeText}>{spot.category}</Text>
           <Text style={styles.dotSeparator}>•</Text>
           <Text style={styles.distanceText}>{spot.distance ?? '—'}</Text>
+          {displayReviewsCount ? <Text style={styles.reviewsCountText}>({displayReviewsCount})</Text> : null}
         </View>
 
         {/* Title and Description */}
@@ -125,15 +158,27 @@ export const SpotCard = React.memo(function SpotCard({ spot }: SpotCardProps) {
             </LinearGradient>
           </TouchableOpacity>
 
-          {/* Reviews Button */}
-          <TouchableOpacity style={styles.reviewsButton} activeOpacity={0.8}>
-            <MessageCircle size={22} color="#FFFFFF" />
-            <View style={styles.reviewsBadge}>
-              <Text style={styles.reviewsBadgeText}>142</Text>
-            </View>
+          <TouchableOpacity style={styles.reviewsButton} activeOpacity={0.8} onPress={() => setReviewVisible(true)} accessibilityLabel={`Oceń ${spot.name}`}>
+            <Star size={22} color="#D4FF00" />
+            <Text style={styles.reviewButtonText}>Oceń</Text>
           </TouchableOpacity>
         </View>
       </View>
+
+      <Modal transparent visible={reviewVisible} animationType="fade" onRequestClose={() => setReviewVisible(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.reviewModal}>
+            <Text style={styles.modalTitle}>Oceń miejsce</Text>
+            <Text style={styles.modalSubtitle}>{spot.name}</Text>
+            <View style={styles.starsRow}>{[1, 2, 3, 4, 5].map((rating) => <TouchableOpacity key={rating} onPress={() => setSelectedRating(rating)} accessibilityLabel={`${rating} gwiazdek`}><Star size={32} color="#D4FF00" fill={rating <= selectedRating ? '#D4FF00' : 'transparent'} /></TouchableOpacity>)}</View>
+            <TextInput style={styles.reviewInput} value={comment} onChangeText={setComment} placeholder="Dodaj opinię (opcjonalnie)" placeholderTextColor="#777780" multiline maxLength={1000} />
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.cancelButton} onPress={() => setReviewVisible(false)}><Text style={styles.cancelText}>Anuluj</Text></TouchableOpacity>
+              <TouchableOpacity style={[styles.submitButton, (!selectedRating || submittingReview) && styles.submitButtonDisabled]} disabled={!selectedRating || submittingReview} onPress={saveReview}><Text style={styles.submitText}>{submittingReview ? 'Zapisuję…' : 'Zapisz'}</Text></TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   )
 })
@@ -234,6 +279,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '500',
   },
+  reviewsCountText: {
+    color: 'rgba(255, 255, 255, 0.5)',
+    fontSize: 12,
+  },
   titleText: {
     color: '#FFFFFF',
     fontSize: 30,
@@ -307,7 +356,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   reviewsButton: {
-    width: 60,
+    width: 66,
     height: 52,
     borderRadius: 16,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
@@ -315,23 +364,23 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative',
+    gap: 1,
   },
-  reviewsBadge: {
-    position: 'absolute',
-    top: -6,
-    right: -6,
-    backgroundColor: '#FF2E93',
-    borderRadius: 9999,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    minWidth: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  reviewsBadgeText: {
-    color: '#FFFFFF',
+  reviewButtonText: {
+    color: '#D4FF00',
     fontSize: 10,
     fontWeight: '800',
   },
+  modalBackdrop: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: 'rgba(0,0,0,0.72)' },
+  reviewModal: { backgroundColor: '#18181B', borderRadius: 24, padding: 20 },
+  modalTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: '800', textAlign: 'center' },
+  modalSubtitle: { color: '#A1A1AA', fontSize: 13, textAlign: 'center', marginTop: 4 },
+  starsRow: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginVertical: 22 },
+  reviewInput: { minHeight: 84, color: '#FFFFFF', backgroundColor: '#27272A', borderRadius: 12, padding: 12, textAlignVertical: 'top' },
+  modalActions: { flexDirection: 'row', gap: 10, marginTop: 16 },
+  cancelButton: { flex: 1, paddingVertical: 13, alignItems: 'center', borderRadius: 12, backgroundColor: '#27272A' },
+  cancelText: { color: '#FFFFFF', fontWeight: '700' },
+  submitButton: { flex: 1, paddingVertical: 13, alignItems: 'center', borderRadius: 12, backgroundColor: '#D4FF00' },
+  submitButtonDisabled: { opacity: 0.45 },
+  submitText: { color: '#09090B', fontWeight: '800' },
 })
