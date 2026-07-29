@@ -5,6 +5,10 @@ import com.spotvibe.api.dto.UserUpdateRequest;
 import com.spotvibe.api.model.User;
 import com.spotvibe.api.repository.UserRepository;
 import com.spotvibe.api.repository.ReviewRepository;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
+import javax.imageio.ImageIO;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -60,27 +64,45 @@ public class UserService {
 
     @Transactional
     public UserProfileResponse uploadAvatar(Long userId, MultipartFile file) {
+        validateAvatar(file);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found."));
 
         try {
             Files.createDirectories(uploadDir);
 
-            String extension = "";
-            String originalName = file.getOriginalFilename();
-            if (originalName != null && originalName.contains(".")) {
-                extension = originalName.substring(originalName.lastIndexOf("."));
-            }
+            String extension = "image/png".equals(file.getContentType()) ? ".png" : ".jpg";
             String filename = UUID.randomUUID().toString() + extension;
-            Path targetPath = uploadDir.resolve(filename);
+            Path targetPath = uploadDir.resolve(filename).normalize();
+            if (!targetPath.getParent().equals(uploadDir)) {
+                throw new IllegalArgumentException("Invalid upload path.");
+            }
             file.transferTo(targetPath.toFile());
 
             user.setAvatarUrl("/uploads/avatars/" + filename);
             userRepository.save(user);
             return toProfileResponse(user);
-        } catch (Exception e) {
+        } catch (IOException e) {
             log.error("Failed to upload avatar for user {}", userId, e);
-            throw new RuntimeException("Failed to upload avatar: " + e.getMessage(), e);
+            throw new IllegalStateException("Avatar upload failed.", e);
+        }
+    }
+
+    private void validateAvatar(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("An image file is required.");
+        }
+        String contentType = file.getContentType();
+        if (!"image/jpeg".equals(contentType) && !"image/png".equals(contentType)) {
+            throw new IllegalArgumentException("Only JPEG and PNG images are allowed.");
+        }
+        try (InputStream input = file.getInputStream()) {
+            BufferedImage image = ImageIO.read(input);
+            if (image == null || image.getWidth() > 4_000 || image.getHeight() > 4_000) {
+                throw new IllegalArgumentException("Invalid or oversized image.");
+            }
+        } catch (IOException exception) {
+            throw new IllegalArgumentException("Invalid image file.");
         }
     }
 

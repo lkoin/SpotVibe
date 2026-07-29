@@ -7,6 +7,7 @@ import com.spotvibe.api.dto.ReviewResponse;
 import com.spotvibe.api.service.AuthService;
 import com.spotvibe.api.service.ReviewService;
 import com.spotvibe.api.service.SpotService;
+import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -48,23 +49,26 @@ public class SpotController {
     }
 
     @PostMapping("/{id}/reviews")
-    public ReviewResponse rateSpot(@PathVariable Long id, @RequestHeader("Authorization") String authorization, @RequestBody ReviewRequest request) {
+    public ReviewResponse rateSpot(@PathVariable Long id, @RequestHeader("Authorization") String authorization, @Valid @RequestBody ReviewRequest request) {
         return reviewService.upsert(authService.authenticate(extractBearerToken(authorization)), id, request);
     }
 
     @PostMapping
-    public ResponseEntity<SpotResponse> createSpot(@RequestBody SpotRequest request) {
+    public ResponseEntity<SpotResponse> createSpot(@RequestHeader("Authorization") String authorization, @Valid @RequestBody SpotRequest request) {
+        authService.authenticate(extractBearerToken(authorization));
         SpotResponse created = spotService.create(request);
         return ResponseEntity.created(URI.create("/api/spots/" + created.id())).body(created);
     }
 
     @PutMapping("/{id}")
-    public SpotResponse updateSpot(@PathVariable Long id, @RequestBody SpotRequest request) {
+    public SpotResponse updateSpot(@PathVariable Long id, @RequestHeader("Authorization") String authorization, @Valid @RequestBody SpotRequest request) {
+        authService.authenticate(extractBearerToken(authorization));
         return spotService.update(id, request);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteSpot(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteSpot(@PathVariable Long id, @RequestHeader("Authorization") String authorization) {
+        authService.authenticate(extractBearerToken(authorization));
         spotService.delete(id);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }

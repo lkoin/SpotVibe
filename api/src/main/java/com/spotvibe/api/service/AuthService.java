@@ -6,6 +6,8 @@ import com.spotvibe.api.dto.RegisterRequest;
 import com.spotvibe.api.model.User;
 import com.spotvibe.api.repository.UserRepository;
 import java.time.LocalDateTime;
+import java.time.Duration;
+import java.time.Instant;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.Locale;
@@ -20,12 +22,15 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordHasher passwordHasher;
-    private final Map<String, Long> sessions = new ConcurrentHashMap<>();
+    private final Map<String, Session> sessions = new ConcurrentHashMap<>();
     private final SecureRandom secureRandom = new SecureRandom();
+    private final Duration sessionTtl;
 
-    public AuthService(UserRepository userRepository, PasswordHasher passwordHasher) {
+    public AuthService(UserRepository userRepository, PasswordHasher passwordHasher,
+                       @org.springframework.beans.factory.annotation.Value("${app.auth.session-ttl-minutes:1440}") long sessionTtlMinutes) {
         this.userRepository = userRepository;
         this.passwordHasher = passwordHasher;
+        this.sessionTtl = Duration.ofMinutes(Math.max(1, sessionTtlMinutes));
     }
 
     @Transactional
@@ -72,18 +77,20 @@ public class AuthService {
         if (!hasText(token)) {
             throw new IllegalArgumentException("Authentication required.");
         }
-        Long userId = sessions.get(token.trim());
-        if (userId == null) {
+        String normalizedToken = token.trim();
+        Session session = sessions.get(normalizedToken);
+        if (session == null || !session.expiresAt().isAfter(Instant.now())) {
+            sessions.remove(normalizedToken);
             throw new IllegalArgumentException("Invalid or expired token.");
         }
-        return userId;
+        return session.userId();
     }
 
     private AuthResponse responseFor(User user) {
         byte[] tokenBytes = new byte[32];
         secureRandom.nextBytes(tokenBytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
-        sessions.put(token, user.getId());
+        sessions.put(token, new Session(user.getId(), Instant.now().plus(sessionTtl)));
         return new AuthResponse(token, user.getId(), user.getUsername(),
                 user.getNickname(), user.getEmail(), user.getAvatarUrl());
     }
@@ -93,8 +100,9 @@ public class AuthService {
         required("username", request.username());
         required("email", request.email());
         required("password", request.password());
-        if (request.password().length() < 8) {
-            throw new IllegalArgumentException("password must contain at least 8 characters.");
+        if (request.password().length() < 8 || !request.password().matches(".*[A-Za-z].*")
+                || !request.password().matches(".*\\d.*")) {
+            throw new IllegalArgumentException("password must contain at least 8 characters, a letter, and a number.");
         }
         if (!Boolean.TRUE.equals(request.tosAccepted()) || !Boolean.TRUE.equals(request.privacyAccepted())) {
             throw new IllegalArgumentException("Terms of service and privacy policy consent are required.");
@@ -107,5 +115,8 @@ public class AuthService {
 
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
+    }
+
+    private record Session(Long userId, Instant expiresAt) {
     }
 }

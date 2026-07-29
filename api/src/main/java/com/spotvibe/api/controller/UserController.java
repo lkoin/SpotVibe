@@ -4,6 +4,7 @@ import com.spotvibe.api.dto.UserProfileResponse;
 import com.spotvibe.api.dto.UserUpdateRequest;
 import com.spotvibe.api.service.AuthService;
 import com.spotvibe.api.service.UserService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -36,7 +37,7 @@ public class UserController {
     @PutMapping("/me")
     public UserProfileResponse updateProfile(
             @RequestHeader("Authorization") String authorization,
-            @RequestBody UserUpdateRequest request) {
+            @Valid @RequestBody UserUpdateRequest request) {
         Long userId = authService.authenticate(extractBearerToken(authorization));
         return userService.updateProfile(userId, request);
     }

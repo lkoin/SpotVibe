@@ -1,4 +1,9 @@
 package com.spotvibe.api.dto;
 
-public record UserUpdateRequest(String nickname, String email) {
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Size;
+
+public record UserUpdateRequest(
+        @Size(max = 50) String nickname,
+        @Email @Size(max = 254) String email) {
 }
